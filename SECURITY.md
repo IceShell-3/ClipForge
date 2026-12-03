@@ -38,7 +38,7 @@ ClipForge AI processes untrusted local media files, external campaign documents 
 - [x] `.gitignore` excludes `.env`, key files, SQLite databases, and media files.
 - [x] All FFmpeg/FFprobe calls use `shell=False` argument arrays (verified by unit tests & static review).
 - [x] Path containment helper tested against `../` traversal payloads.
-- [ ] Media import rejects unsupported extensions and non-existent/directory paths.
+- [x] Media import rejects unsupported extensions and non-existent/directory paths.
 - [ ] Electron `BrowserWindow` enforces `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`.
 - [ ] Local API binds only to `127.0.0.1` with explicit CORS origins.
 - [ ] Dependency vulnerability & license audit completed (Phase 6).

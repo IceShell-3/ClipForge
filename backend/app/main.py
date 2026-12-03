@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.media import router as media_router
 from app.api.system import router as system_router
 from app.core.config import Settings, get_settings
 from app.db.base import Base, init_engine
@@ -37,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     app.include_router(system_router)
+    app.include_router(media_router)
     return app
 
 
