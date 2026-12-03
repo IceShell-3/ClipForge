@@ -5,22 +5,32 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.dashboard import router as dashboard_router
 from app.api.media import router as media_router
+from app.api.projects import router as projects_router
+from app.api.renders import router as renders_router
 from app.api.system import router as system_router
 from app.core.config import Settings, get_settings
-from app.db.base import Base, init_engine
+from app.db.base import Base, get_session_factory, init_engine
 import app.db.models  # noqa: F401
+from app.services.render import RenderQueueManager
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or get_settings()
 
     @asynccontextmanager
-    async def lifespan(_app: FastAPI):
+    async def lifespan(app_instance: FastAPI):
         cfg.ensure_directories()
         engine = init_engine(cfg)
         Base.metadata.create_all(bind=engine)
-        yield
+        queue = RenderQueueManager(get_session_factory(), cfg)
+        queue.start()
+        app_instance.state.render_queue = queue
+        try:
+            yield
+        finally:
+            queue.shutdown()
 
     app = FastAPI(
         title="ClipForge AI API",
@@ -39,6 +49,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(system_router)
     app.include_router(media_router)
+    app.include_router(projects_router)
+    app.include_router(renders_router)
+    app.include_router(dashboard_router)
     return app
 
 
