@@ -1,0 +1,17 @@
+{
+  "id": "educational",
+  "name": "Educational",
+  "description": "Prioritize accuracy, clarity, readable graphics, and complete explanations.",
+  "default_aspect_ratio": "9:16",
+  "default_reframe_mode": "blur_pad",
+  "scoring_weights": {
+    "opening_hook": 0.20,
+    "entertainment_value": 0.10,
+    "retention_potential": 0.20,
+    "narrative_completeness": 0.30,
+    "visual_interest": 0.10,
+    "campaign_relevance": 0.10
+  },
+  "audio_target_lufs": -16.0,
+  "pacing": "clear"
+}

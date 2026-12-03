@@ -1,0 +1,17 @@
+{
+  "id": "comedy",
+  "name": "Comedy",
+  "description": "Prioritize comedic timing, setups, punchlines, and authentic reactions without cutting off timing beats.",
+  "default_aspect_ratio": "9:16",
+  "default_reframe_mode": "center_crop",
+  "scoring_weights": {
+    "opening_hook": 0.25,
+    "entertainment_value": 0.30,
+    "retention_potential": 0.20,
+    "narrative_completeness": 0.15,
+    "visual_interest": 0.05,
+    "campaign_relevance": 0.05
+  },
+  "audio_target_lufs": -14.0,
+  "pacing": "timing_sensitive"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "action_sports",
+  "name": "Action Sports",
+  "description": "Prioritize exciting moments while preserving context and avoiding encouragement of dangerous imitation.",
+  "default_aspect_ratio": "9:16",
+  "default_reframe_mode": "center_crop",
+  "scoring_weights": {
+    "opening_hook": 0.25,
+    "entertainment_value": 0.20,
+    "retention_potential": 0.20,
+    "narrative_completeness": 0.10,
+    "visual_interest": 0.20,
+    "campaign_relevance": 0.05
+  },
+  "audio_target_lufs": -14.0,
+  "pacing": "dynamic"
+}

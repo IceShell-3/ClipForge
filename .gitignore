@@ -1,0 +1,52 @@
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Node / Frontend / Electron
+node_modules/
+dist/
+dist-electron/
+release/
+build/
+.vite/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Local Runtime Data & Media
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.mp3
+*.wav
+*.m4a
+*.aac
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

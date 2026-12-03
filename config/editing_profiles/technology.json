@@ -1,0 +1,17 @@
+{
+  "id": "technology",
+  "name": "Technology",
+  "description": "Prioritize demonstrations, useful comparisons, and clear explanations.",
+  "default_aspect_ratio": "9:16",
+  "default_reframe_mode": "blur_pad",
+  "scoring_weights": {
+    "opening_hook": 0.20,
+    "entertainment_value": 0.15,
+    "retention_potential": 0.20,
+    "narrative_completeness": 0.25,
+    "visual_interest": 0.15,
+    "campaign_relevance": 0.05
+  },
+  "audio_target_lufs": -15.0,
+  "pacing": "clear"
+}

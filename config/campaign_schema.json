@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClipForge Campaign Rule Configuration",
+  "description": "Structured, non-hardcoded campaign rule schema governing payouts, branding, compliance, and posting requirements.",
+  "type": "object",
+  "required": ["schema_version", "name", "status", "approved_platforms", "duration_bounds"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "name": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "enum": ["draft", "pending_confirmation", "active", "archived"] },
+    "approved_platforms": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["tiktok", "instagram_reels", "youtube_shorts", "facebook_reels"] }
+    },
+    "duration_bounds": {
+      "type": "object",
+      "properties": {
+        "min_seconds": { "type": "number", "minimum": 1 },
+        "max_seconds": { "type": "number", "minimum": 1 }
+      }
+    },
+    "required_aspect_ratios": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["9:16", "16:9", "1:1", "4:5"] }
+    },
+    "payout": {
+      "type": "object",
+      "properties": {
+        "cpm_usd": { "type": "number", "minimum": 0 },
+        "min_payout_usd": { "type": "number", "minimum": 0 },
+        "max_payout_usd": { "type": "number", "minimum": 0 },
+        "payout_cap_scope": { "type": "string", "enum": ["per_video", "per_campaign", "per_creator", "unconfirmed"] },
+        "total_budget_usd": { "type": "number", "minimum": 0 },
+        "remaining_budget_usd": { "type": "number", "minimum": 0 }
+      }
+    },
+    "compliance": {
+      "type": "object",
+      "properties": {
+        "required_logos": { "type": "array", "items": { "type": "string" } },
+        "required_warning_labels": { "type": "array", "items": { "type": "string" } },
+        "mandatory_phrases": { "type": "array", "items": { "type": "string" } },
+        "required_end_card_asset_id": { "type": ["string", "null"] },
+        "prohibited_content": { "type": "array", "items": { "type": "string" } },
+        "prohibited_claims": { "type": "array", "items": { "type": "string" } },
+        "prohibited_branding": { "type": "array", "items": { "type": "string" } },
+        "required_disclosures": { "type": "array", "items": { "type": "string" } },
+        "required_tags": { "type": "array", "items": { "type": "string" } },
+        "draft_pre_approval_required": { "type": "boolean" },
+        "submission_deadline_iso": { "type": ["string", "null"] },
+        "copyright_permission_notes": { "type": "string" }
+      }
+    }
+  }
+}

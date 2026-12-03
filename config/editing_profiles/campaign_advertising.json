@@ -1,0 +1,17 @@
+{
+  "id": "campaign_advertising",
+  "name": "Campaign Advertising",
+  "description": "Prioritize mandatory branding, approved claims, campaign requirements, and appropriate disclosures.",
+  "default_aspect_ratio": "9:16",
+  "default_reframe_mode": "center_crop",
+  "scoring_weights": {
+    "opening_hook": 0.25,
+    "entertainment_value": 0.15,
+    "retention_potential": 0.15,
+    "narrative_completeness": 0.15,
+    "visual_interest": 0.10,
+    "campaign_relevance": 0.20
+  },
+  "audio_target_lufs": -14.0,
+  "pacing": "structured"
+}
