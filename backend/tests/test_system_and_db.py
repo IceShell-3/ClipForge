@@ -116,3 +116,9 @@ def test_cors_allows_electron_file_origin_null(client):
     )
     assert preflight.status_code == 200
     assert preflight.headers.get("access-control-allow-origin") == "null"
+
+    # Also verify arbitrary local loopback origins (Chrome/Edge/Firefox/Safari dev ports)
+    for origin in ("http://localhost:8765", "http://127.0.0.1:8765", "http://localhost:3000"):
+        loop_res = client.get("/api/dashboard", headers={"Origin": origin})
+        assert loop_res.status_code == 200
+        assert loop_res.headers.get("access-control-allow-origin") == origin

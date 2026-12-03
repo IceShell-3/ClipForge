@@ -84,7 +84,11 @@ def test_media_import_metadata_thumbnail_dedupe_stream_and_safe_delete(
     assert list_res.status_code == 200
     assert len(list_res.json()) == 1
 
-    # 5. HTTP Range streaming returns 206 Partial Content
+    # 5. HTTP HEAD + Range streaming returns 200 / 206 Partial Content (Safari/Firefox/Chrome)
+    head_res = client.head(asset["stream_url"])
+    assert head_res.status_code == 200
+    assert head_res.headers.get("accept-ranges") == "bytes"
+
     stream_res = client.get(asset["stream_url"], headers={"Range": "bytes=0-1023"})
     assert stream_res.status_code == 206
     assert len(stream_res.content) == 1024

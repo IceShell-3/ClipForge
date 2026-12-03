@@ -165,7 +165,7 @@ def get_media_thumbnail(asset_id: str, db: Session = Depends(get_db)):
     return FileResponse(str(thumb), media_type="image/jpeg")
 
 
-@router.get("/{asset_id}/stream")
+@router.api_route("/{asset_id}/stream", methods=["GET", "HEAD"])
 def stream_media_asset(asset_id: str, request: Request, db: Session = Depends(get_db)):
     asset = db.get(MediaAsset, asset_id)
     if asset is None:
@@ -177,6 +177,14 @@ def stream_media_asset(asset_id: str, request: Request, db: Session = Depends(ge
     file_size = file_path.stat().st_size
     media_type = asset.mime_type or "application/octet-stream"
     range_header = request.headers.get("range")
+
+    if request.method == "HEAD":
+        return StreamingResponse(
+            iter(()),
+            status_code=200,
+            media_type=media_type,
+            headers={"Accept-Ranges": "bytes", "Content-Length": str(file_size)},
+        )
 
     if not range_header:
         return FileResponse(str(file_path), media_type=media_type, headers={"Accept-Ranges": "bytes"})

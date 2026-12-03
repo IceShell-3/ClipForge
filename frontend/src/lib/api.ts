@@ -22,7 +22,15 @@ export async function getApiBaseUrl(): Promise<string> {
     }
   }
   const envBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
-  cachedBaseUrl = envBase ? envBase.replace(/\/$/, "") : "";
+  if (envBase) {
+    cachedBaseUrl = envBase.replace(/\/$/, "");
+    return cachedBaseUrl;
+  }
+  if (typeof window !== "undefined" && window.location?.protocol === "file:") {
+    cachedBaseUrl = "http://127.0.0.1:8765";
+    return cachedBaseUrl;
+  }
+  cachedBaseUrl = "";
   return cachedBaseUrl;
 }
 

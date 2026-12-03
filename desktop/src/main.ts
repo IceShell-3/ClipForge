@@ -66,8 +66,11 @@ async function ensureBackendStarted(): Promise<void> {
     }
   );
 
+  const stderrLines: string[] = [];
   backendProcess.stderr?.on("data", (chunk: Buffer) => {
-    process.stderr.write(`[clipforge-api] ${chunk.toString("utf-8")}`);
+    const text = chunk.toString("utf-8");
+    stderrLines.push(text);
+    process.stderr.write(`[clipforge-api] ${text}`);
   });
 
   backendProcess.on("exit", () => {
@@ -76,7 +79,11 @@ async function ensureBackendStarted(): Promise<void> {
 
   const ready = await waitForBackend(25000);
   if (!ready) {
-    console.error(`[clipforge] Backend did not become healthy at ${BACKEND_URL}/api/health within 25s`);
+    const tail = stderrLines.join("").slice(-600) || "No stderr output captured.";
+    dialog.showErrorBox(
+      "ClipForge AI Backend Failed to Start",
+      `Could not connect to local API at ${BACKEND_URL}/api/health.\n\nDetails:\n${tail}`
+    );
   }
 }
 

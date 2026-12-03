@@ -28,7 +28,7 @@ This document is the persistent, evidence-backed engineering log for ClipForge A
 - **Frontend Vitest**: `3 passed in 1.69s`
 - **Frontend TypeScript & Vite Build**: `tsc --noEmit` (0 errors) + `vite build` (`dist/` built in 1.76s)
 - **Electron Desktop TypeScript Build**: `tsc --noEmit` + `tsc` (0 errors)
-- **Playwright E2E (`e2e/tests/phase1.spec.ts`)**: `1 passed (5.0s)` — imported synthesized 720p MP4, created project, trimmed `0.5s–3.0s`, exported `9:16` vertical MP4, verified `completed` queue state + Download link + persisted Dashboard activity.
+- **Playwright E2E (`e2e/tests/phase1.spec.ts`)**: `3 passed (19.1s)` across **Chromium**, **Firefox**, and **WebKit (Safari)** — imported synthesized 720p MP4, created project, trimmed `0.5s–3.0s`, exported `9:16` vertical MP4, verified `completed` queue state + Download link + persisted Dashboard activity.
 
 ---
 
