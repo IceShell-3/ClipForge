@@ -98,3 +98,21 @@ def test_editing_profiles_loaded_from_config(client):
         "technology",
         "campaign_advertising",
     }.issubset(ids)
+
+
+def test_cors_allows_electron_file_origin_null(client):
+    """Electron loadFile() sends Origin: null on fetch requests to 127.0.0.1."""
+    res = client.get("/api/dashboard", headers={"Origin": "null"})
+    assert res.status_code == 200
+    assert res.headers.get("access-control-allow-origin") == "null"
+
+    preflight = client.options(
+        "/api/media/import",
+        headers={
+            "Origin": "null",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert preflight.status_code == 200
+    assert preflight.headers.get("access-control-allow-origin") == "null"

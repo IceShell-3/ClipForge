@@ -66,11 +66,18 @@ async function ensureBackendStarted(): Promise<void> {
     }
   );
 
+  backendProcess.stderr?.on("data", (chunk: Buffer) => {
+    process.stderr.write(`[clipforge-api] ${chunk.toString("utf-8")}`);
+  });
+
   backendProcess.on("exit", () => {
     backendProcess = null;
   });
 
-  await waitForBackend(20000);
+  const ready = await waitForBackend(25000);
+  if (!ready) {
+    console.error(`[clipforge] Backend did not become healthy at ${BACKEND_URL}/api/health within 25s`);
+  }
 }
 
 function stopBackend(): void {
@@ -167,8 +174,8 @@ function createMainWindow(): void {
   if (DEV_UI_URL) {
     mainWindow.loadURL(DEV_UI_URL);
   } else {
-    const builtIndex = path.join(getRepoRoot(), "frontend", "dist", "index.html");
-    mainWindow.loadFile(builtIndex);
+    // Load built frontend from the local loopback FastAPI server (same-origin, zero file:// CORS issues)
+    mainWindow.loadURL(BACKEND_URL);
   }
 
   mainWindow.on("closed", () => {

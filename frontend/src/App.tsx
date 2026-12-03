@@ -167,9 +167,20 @@ export function App() {
         {backendError && (
           <div
             role="alert"
-            className="mb-6 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+            className="mb-6 flex items-center justify-between gap-4 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300"
           >
-            Backend connection issue: {backendError}
+            <span>Backend connection issue: {backendError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                api.getCapabilities(true).then(setCapabilities).catch(() => undefined);
+                api.getProfiles().then((res) => setProfiles(res.profiles)).catch(() => undefined);
+                refreshAll();
+              }}
+              className="rounded border border-red-400/40 px-2.5 py-1 text-xs font-medium hover:bg-red-500/20"
+            >
+              Retry
+            </button>
           </div>
         )}
 

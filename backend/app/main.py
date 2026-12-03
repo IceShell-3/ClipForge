@@ -2,15 +2,17 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.dashboard import router as dashboard_router
 from app.api.media import router as media_router
 from app.api.projects import router as projects_router
 from app.api.renders import router as renders_router
 from app.api.system import router as system_router
-from app.core.config import Settings, get_settings
+from app.core.config import REPO_ROOT, Settings, get_settings
 from app.db.base import Base, get_session_factory, init_engine
 import app.db.models  # noqa: F401
 from app.services.render import RenderQueueManager
@@ -52,6 +54,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects_router)
     app.include_router(renders_router)
     app.include_router(dashboard_router)
+
+    # Serve built studio frontend on same origin (127.0.0.1:8765) for Electron & local browser
+    dist_dir = REPO_ROOT / "frontend" / "dist"
+    assets_dir = dist_dir / "assets"
+    index_html = dist_dir / "index.html"
+    if assets_dir.is_dir() and index_html.is_file():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+        @app.get("/", include_in_schema=False)
+        def serve_index():
+            return FileResponse(str(index_html))
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def serve_spa_fallback(full_path: str):
+            if full_path.startswith("api/") or full_path == "api":
+                raise HTTPException(status_code=404, detail="API endpoint not found")
+            return FileResponse(str(index_html))
+
     return app
 
 

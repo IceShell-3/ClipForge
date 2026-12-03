@@ -87,9 +87,11 @@ export function DashboardPage({
               <CardTitle className="flex items-center gap-2">
                 <Cpu className="h-4 w-4 text-indigo-400" /> Hardware & Media Engine
               </CardTitle>
-              {capabilities?.encoders.nvidia_nvenc ? (
+              {!capabilities ? (
+                <Badge variant="secondary">Probing…</Badge>
+              ) : capabilities.encoders.nvidia_nvenc ? (
                 <Badge variant="success">NVENC Ready</Badge>
-              ) : capabilities?.ffmpeg.available ? (
+              ) : capabilities.ffmpeg.available ? (
                 <Badge variant="warning">CPU Fallback</Badge>
               ) : (
                 <Badge variant="destructive">FFmpeg Missing</Badge>
