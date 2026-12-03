@@ -27,14 +27,14 @@ ClipForge AI transforms long-form videos into platform-ready short-form clips ac
 
 Phase 1 is complete only when all of the following are implemented and verified by automated tests:
 
-- [ ] **Repository & Governance**: Git repo initialized with `ARCHITECTURE.md`, `ROADMAP.md`, `PROGRESS.md`, `REQUIREMENTS.md`, `SECURITY.md`, `.env.example`, and structured config templates.
-- [ ] **Hardware & FFmpeg Detection**: Backend detects real CPU, RAM, GPU/VRAM, disk space, FFmpeg/FFprobe versions, and supported hardware encoders (`nvenc`, `amf`, `qsv`, `libx264` fallback).
-- [ ] **Database & Persistence**: SQLite database created via Alembic migration; projects, media assets, clips, render jobs, and activity logs persist across restarts.
-- [ ] **Media Import**: Users can import local media files with extension/MIME validation, SHA-256 duplicate detection, FFprobe metadata extraction, thumbnail generation, search/filtering, and original-file preservation.
-- [ ] **Video Trimming & Vertical Export**: Users can create a project, preview source video, define start/end trim timestamps, generate a versioned EDL JSON, and export a real `1080x1920` (`9:16`) MP4 clip via FFmpeg (GPU-accelerated where available with CPU fallback).
-- [ ] **Render Queue**: Real background job queue with progress updates, render logs, job cancellation, retry of failed jobs, and restart recovery.
-- [ ] **Studio UI & Electron Desktop App**: Dark-mode React/Vite/Tailwind/shadcn UI wrapped in a secure Electron Windows app managing the local FastAPI sidecar and native file picker IPC.
-- [ ] **Automated Verification**: Pytest, Vitest, TypeScript builds, and Playwright E2E test all pass against real FFmpeg media.
+- [x] **Repository & Governance**: Git repo initialized with `ARCHITECTURE.md`, `ROADMAP.md`, `PROGRESS.md`, `REQUIREMENTS.md`, `SECURITY.md`, `.env.example`, and structured config templates.
+- [x] **Hardware & FFmpeg Detection**: Backend detects real CPU, RAM, GPU/VRAM, disk space, FFmpeg/FFprobe versions, and supported hardware encoders (`nvenc`, `amf`, `qsv`, `libx264` fallback).
+- [x] **Database & Persistence**: SQLite database created via Alembic migration; projects, media assets, clips, render jobs, and activity logs persist across restarts.
+- [x] **Media Import**: Users can import local media files with extension/MIME validation, SHA-256 duplicate detection, FFprobe metadata extraction, thumbnail generation, search/filtering, and original-file preservation.
+- [x] **Video Trimming & Vertical Export**: Users can create a project, preview source video, define start/end trim timestamps, generate a versioned EDL JSON, and export a real `1080x1920` (`9:16`) MP4 clip via FFmpeg (GPU-accelerated where available with CPU fallback).
+- [x] **Render Queue**: Real background job queue with progress updates, render logs, job cancellation, retry of failed jobs, and restart recovery.
+- [x] **Studio UI & Electron Desktop App**: Dark-mode React/Vite/Tailwind/shadcn UI wrapped in a secure Electron Windows app managing the local FastAPI sidecar and native file picker IPC.
+- [x] **Automated Verification**: Pytest, Vitest, TypeScript builds, and Playwright E2E test all pass against real FFmpeg media.
 
 ## 5. Host Baseline Verified at Initialization
 
