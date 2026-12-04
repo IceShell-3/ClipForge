@@ -50,3 +50,6 @@ data/
 Thumbs.db
 desktop.ini
 *.log
+
+# Local brainstorm mockups (session keys live here)
+.superpowers/

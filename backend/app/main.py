@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.analysis import router as analysis_router
 from app.api.dashboard import router as dashboard_router
 from app.api.media import router as media_router
 from app.api.projects import router as projects_router
@@ -15,6 +16,8 @@ from app.api.system import router as system_router
 from app.core.config import REPO_ROOT, Settings, get_settings
 from app.db.base import Base, get_session_factory, init_engine
 import app.db.models  # noqa: F401
+from app.db.base import ensure_runtime_schema
+from app.services.analysis.jobs import AnalysisQueue
 from app.services.render import RenderQueueManager
 
 
@@ -26,12 +29,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cfg.ensure_directories()
         engine = init_engine(cfg)
         Base.metadata.create_all(bind=engine)
+        ensure_runtime_schema(engine)
         queue = RenderQueueManager(get_session_factory(), cfg)
         queue.start()
+        analysis = AnalysisQueue(get_session_factory(), cfg)
+        analysis.start()
         app_instance.state.render_queue = queue
+        app_instance.state.analysis_queue = analysis
         try:
             yield
         finally:
+            analysis.shutdown()
             queue.shutdown()
 
     app = FastAPI(
@@ -55,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects_router)
     app.include_router(renders_router)
     app.include_router(dashboard_router)
+    app.include_router(analysis_router)
 
     # Serve built studio frontend on same origin (127.0.0.1:8765) for Electron & local browser
     dist_dir = REPO_ROOT / "frontend" / "dist"

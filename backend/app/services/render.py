@@ -15,14 +15,18 @@ from app.core.config import Settings, get_settings
 from app.core.security import ensure_within_directory, sanitize_filename
 from app.db.models import Clip, MediaAsset, RenderJob
 from app.services.activity import record_activity
+from app.services.analysis.captions import ffmpeg_subtitles_filter
 from app.services.edl import ASPECT_RATIO_DIMENSIONS, build_edl_v1, persist_edl_file
 from app.services.ffmpeg import get_ffmpeg_info
 from app.services.system import get_system_capabilities
 
 
-def _build_video_filter(aspect_ratio: str, reframe_mode: str) -> tuple[str, str]:
+def _build_video_filter(
+    aspect_ratio: str, reframe_mode: str, caption_ass: Path | None = None
+) -> tuple[str, str]:
     """Return (flag, filter_spec) using safe validated dimensions."""
     w, h = ASPECT_RATIO_DIMENSIONS.get(aspect_ratio, (1080, 1920))
+    captions = ffmpeg_subtitles_filter(caption_ass) if caption_ass else None
     if reframe_mode == "blur_pad":
         fc = (
             f"[0:v]split=2[bg][fg];"
@@ -31,9 +35,12 @@ def _build_video_filter(aspect_ratio: str, reframe_mode: str) -> tuple[str, str]
             f"[fg]scale={w}:{h}:force_original_aspect_ratio=decrease,setsar=1[fg2];"
             f"[bg2][fg2]overlay=(W-w)/2:(H-h)/2:shortest=1[vout]"
         )
+        if captions:
+            fc += f";[vout]{captions}[vcap]"
         return ("-filter_complex", fc)
-    # Default: center_crop
     vf = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1"
+    if captions:
+        vf = f"{vf},{captions}"
     return ("-vf", vf)
 
 
@@ -58,8 +65,10 @@ def _build_ffmpeg_argv(
     reframe_mode: str,
     encoder: str,
     has_audio: bool,
+    caption_ass: Path | None = None,
 ) -> list[str]:
-    flag, filter_spec = _build_video_filter(aspect_ratio, reframe_mode)
+    flag, filter_spec = _build_video_filter(aspect_ratio, reframe_mode, caption_ass)
+    map_label = "[vcap]" if caption_ass and flag == "-filter_complex" else "[vout]"
     argv: list[str] = [
         ffmpeg_path,
         "-hide_banner",
@@ -74,7 +83,7 @@ def _build_ffmpeg_argv(
         filter_spec,
     ]
     if flag == "-filter_complex":
-        argv.extend(["-map", "[vout]"])
+        argv.extend(["-map", map_label])
         if has_audio:
             argv.extend(["-map", "0:a?"])
 
@@ -294,6 +303,9 @@ class RenderQueueManager:
 
             source_path = Path(asset.source_path)
             has_audio = asset.has_audio
+            caption_ass = Path(clip.caption_ass_path) if clip.caption_ass_path else None
+            if caption_ass is not None and not caption_ass.is_file():
+                caption_ass = None
             start_time = clip.start_time
             duration = max(0.1, clip.end_time - clip.start_time)
             aspect_ratio = clip.aspect_ratio
@@ -323,6 +335,7 @@ class RenderQueueManager:
                 reframe_mode=reframe_mode,
                 encoder=encoder,
                 has_audio=has_audio,
+                caption_ass=caption_ass,
             )
             log_lines.append(f"=== Attempt with encoder={encoder} ===")
             log_lines.append("CMD: " + " ".join(argv))

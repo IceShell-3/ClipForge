@@ -36,7 +36,12 @@ def test_alembic_upgrade_creates_all_core_tables(tmp_path: Path):
         "clips",
         "render_jobs",
         "activity_logs",
+        "analysis_jobs",
+        "analysis_suggestions",
     }.issubset(tables)
+    clip_columns = {column["name"] for column in inspect(engine).get_columns("clips")}
+    assert "caption_cues_json" in clip_columns
+    assert "caption_ass_path" in clip_columns
     engine.dispose()
 
 

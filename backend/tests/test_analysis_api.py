@@ -1,0 +1,141 @@
+import time
+from pathlib import Path
+
+from app.services.ffmpeg import get_ffmpeg_info, run_safe_subprocess
+
+
+def _sample_video(tmp_path: Path) -> Path:
+    ffmpeg = get_ffmpeg_info()
+    assert ffmpeg.available and ffmpeg.path
+    out = tmp_path / "talk.mp4"
+    proc = run_safe_subprocess(
+        [
+            ffmpeg.path,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=1280x720:rate=30:duration=6",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=48000:duration=6",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(out),
+        ],
+        timeout_seconds=30.0,
+    )
+    assert proc.returncode == 0
+    return out
+
+
+def test_burned_in_captions_flag_skips_tiktok_captions(client, tmp_path: Path, monkeypatch):
+    video = _sample_video(tmp_path)
+    imported = client.post("/api/media/import", json={"path": str(video)})
+    assert imported.status_code == 200, imported.text
+    asset_id = imported.json()["asset"]["id"]
+
+    words = [{"text": "ship", "start": round(i * 0.4, 3), "end": round(i * 0.4 + 0.3, 3)} for i in range(60)]
+
+    monkeypatch.setattr("app.services.analysis.jobs.transcribe_media", lambda _p, _s: (words, "cpu"))
+    monkeypatch.setattr(
+        "app.services.analysis.jobs.collect_signals",
+        lambda _p, _s: {
+            "duration": 30.0,
+            "scenes": [0.2],
+            "energy": [{"t": i * 0.5, "rms": 0.5} for i in range(60)],
+            "motion": [{"t": float(i), "rms": 0.2} for i in range(30)],
+            "streams": [{"codec_type": "video"}, {"codec_type": "audio"}],
+        },
+    )
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming", "source_has_captions": True},
+    )
+    assert created.status_code == 200, created.text
+    job = created.json()
+    assert job["source_has_captions"] is True
+    for _ in range(100):
+        if job["status"] in ("completed", "failed", "cancelled"):
+            break
+        time.sleep(0.05)
+        job = client.get(f"/api/analysis/{job['id']}").json()
+    assert job["status"] == "completed", job
+
+    accepted = client.post(f"/api/analysis/suggestions/{job['suggestions'][0]['id']}/accept")
+    assert accepted.status_code == 200, accepted.text
+    clip = accepted.json()["clip"]
+    assert clip["caption_cues"] is None
+    assert clip["caption_ass_path"] is None
+    assert job["suggestions"][0]["caption_lines"] == []
+
+
+def test_accept_adds_tiktok_captions_when_the_source_has_none(client, tmp_path: Path, monkeypatch):
+    video = _sample_video(tmp_path)
+    imported = client.post("/api/media/import", json={"path": str(video)})
+    assert imported.status_code == 200, imported.text
+    asset_id = imported.json()["asset"]["id"]
+
+    words = []
+    t = 0.0
+    for i in range(60):
+        words.append({"text": "ship" if i % 7 else "The", "start": round(t, 3), "end": round(t + 0.3, 3)})
+        t += 0.4
+
+    def fake_transcribe(_path, _settings):
+        return words, "cpu"
+
+    def fake_signals(_path, _settings):
+        return {
+            "duration": 30.0,
+            "scenes": [0.2],
+            "energy": [{"t": i * 0.5, "rms": 0.5} for i in range(60)],
+            "motion": [{"t": float(i), "rms": 0.2} for i in range(30)],
+            "streams": [{"codec_type": "video"}, {"codec_type": "audio"}],
+        }
+
+    monkeypatch.setattr("app.services.analysis.jobs.transcribe_media", fake_transcribe)
+    monkeypatch.setattr("app.services.analysis.jobs.collect_signals", fake_signals)
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming"},
+    )
+    assert created.status_code == 200, created.text
+    job = created.json()
+    for _ in range(50):
+        if job["status"] in ("completed", "failed", "cancelled"):
+            break
+        time.sleep(0.05)
+        fetched = client.get(f"/api/analysis/{job['id']}")
+        assert fetched.status_code == 200, fetched.text
+        job = fetched.json()
+    assert job["status"] == "completed", job
+    assert job["device"] == "cpu"
+    assert job["suggestions"]
+    suggestion_id = job["suggestions"][0]["id"]
+
+    accepted = client.post(f"/api/analysis/suggestions/{suggestion_id}/accept")
+    assert accepted.status_code == 200, accepted.text
+    body = accepted.json()
+    assert body["project_id"]
+    assert body["clip"]["ai_score"] is not None
+    assert body["clip"]["caption_cues"]
+    assert body["clip"]["caption_cues"]["generated"] is True
+    assert "TikTok" in Path(body["clip"]["caption_ass_path"]).read_text(encoding="utf-8")
+
+    renders = client.get("/api/renders")
+    assert renders.status_code == 200
+    assert renders.json() == []

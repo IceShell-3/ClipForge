@@ -87,6 +87,8 @@ class ClipResponse(BaseModel):
     output_path: str | None
     has_export: bool
     export_url: str | None
+    caption_cues: dict[str, Any] | None = None
+    caption_ass_path: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -123,6 +125,8 @@ def serialize_clip(clip: Clip) -> ClipResponse:
         output_path=clip.output_path,
         has_export=has_export,
         export_url=f"/api/clips/{clip.id}/export" if has_export else None,
+        caption_cues=clip.caption_cues_json,
+        caption_ass_path=clip.caption_ass_path,
         created_at=clip.created_at,
         updated_at=clip.updated_at,
     )

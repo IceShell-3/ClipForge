@@ -1,4 +1,5 @@
 import type {
+  AnalysisJob,
   Clip,
   DashboardSummary,
   EditingProfile,
@@ -167,6 +168,31 @@ export const api = {
     apiFetch<RenderJob>(`/api/renders/${jobId}/cancel`, { method: "POST" }),
   retryRender: (jobId: string) =>
     apiFetch<RenderJob>(`/api/renders/${jobId}/retry`, { method: "POST" }),
+
+  startAnalysis: (mediaAssetId: string, editingProfile: string, sourceHasCaptions = false) =>
+    apiFetch<AnalysisJob>("/api/analysis", {
+      method: "POST",
+      body: JSON.stringify({
+        media_asset_id: mediaAssetId,
+        editing_profile: editingProfile,
+        source_has_captions: sourceHasCaptions,
+      }),
+    }),
+  getAnalysis: (jobId: string) => apiFetch<AnalysisJob>(`/api/analysis/${jobId}`),
+  latestAnalysis: (mediaAssetId: string) =>
+    apiFetch<AnalysisJob | null>(`/api/analysis?media_asset_id=${encodeURIComponent(mediaAssetId)}`),
+  cancelAnalysis: (jobId: string) =>
+    apiFetch<AnalysisJob>(`/api/analysis/${jobId}/cancel`, { method: "POST" }),
+  nudgeSuggestion: (suggestionId: string, edge: "start" | "end") =>
+    apiFetch<AnalysisJob>(`/api/analysis/suggestions/${suggestionId}/nudge`, {
+      method: "POST",
+      body: JSON.stringify({ edge }),
+    }),
+  acceptSuggestion: (suggestionId: string) =>
+    apiFetch<{ project_id: string; clip_id: string; clip: Clip }>(
+      `/api/analysis/suggestions/${suggestionId}/accept`,
+      { method: "POST" }
+    ),
   getRenderLogs: (jobId: string) =>
     apiFetch<{ job_id: string; logs: string }>(`/api/renders/${jobId}/logs`),
 };

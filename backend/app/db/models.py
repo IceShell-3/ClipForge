@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
@@ -146,6 +147,8 @@ class Clip(Base):
     edl_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     edl_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     output_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    caption_cues_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    caption_ass_path: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -157,6 +160,63 @@ class Clip(Base):
     render_jobs: Mapped[list[RenderJob]] = relationship(
         back_populates="clip", cascade="all, delete-orphan"
     )
+
+
+class AnalysisJob(Base):
+    """One local signal-analysis run for a video and an editing profile."""
+
+    __tablename__ = "analysis_jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    asset_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("media_assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    editing_profile: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued", index=True)
+    stage: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
+    progress_pct: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    whisper_model: Mapped[str] = mapped_column(String(32), nullable=False, default="small")
+    device: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    source_has_captions: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    duration_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    words_json: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    scenes_json: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    energy_json: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    motion_json: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    streams_json: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    suggestions: Mapped[list["AnalysisSuggestion"]] = relationship(
+        back_populates="job", cascade="all, delete-orphan"
+    )
+
+
+class AnalysisSuggestion(Base):
+    """A ranked clip suggestion. It becomes a Studio clip only after Accept."""
+
+    __tablename__ = "analysis_suggestions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    job_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("analysis_jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    asset_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("media_assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rank: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    start_time: Mapped[float] = mapped_column(Float, nullable=False)
+    end_time: Mapped[float] = mapped_column(Float, nullable=False)
+    score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    excerpt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    components_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    accepted_clip_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+    job: Mapped[AnalysisJob] = relationship(back_populates="suggestions")
 
 
 class RenderJob(Base):

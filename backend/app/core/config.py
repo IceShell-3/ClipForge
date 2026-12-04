@@ -57,6 +57,14 @@ class Settings(BaseSettings):
         return self.data_path / "logs"
 
     @property
+    def captions_dir(self) -> Path:
+        return self.data_path / "captions"
+
+    @property
+    def models_dir(self) -> Path:
+        return self.data_path / "models"
+
+    @property
     def config_dir(self) -> Path:
         return REPO_ROOT / "config"
 
@@ -82,6 +90,8 @@ class Settings(BaseSettings):
             self.exports_dir,
             self.edls_dir,
             self.logs_dir,
+            self.captions_dir,
+            self.models_dir,
         ):
             d.mkdir(parents=True, exist_ok=True)
 

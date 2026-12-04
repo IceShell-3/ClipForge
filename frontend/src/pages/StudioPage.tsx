@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { CaptionOverlay } from "@/components/CaptionOverlay";
 import { api, resolveApiUrl } from "@/lib/api";
 import { formatDuration, validateTrimRange } from "@/lib/utils";
 import type {
@@ -61,6 +62,7 @@ export function StudioPage({
   const [busy, setBusy] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [playhead, setPlayhead] = useState(0);
 
   useEffect(() => {
     if (!activeProject) {
@@ -301,13 +303,25 @@ export function StudioPage({
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="overflow-hidden rounded-md border border-border bg-black">
+                  <div className="relative overflow-hidden rounded-md border border-border bg-black">
                     <video
                       ref={videoRef}
                       controls
                       preload="metadata"
                       className="max-h-[340px] w-full"
                       src={resolveApiUrl(activeAsset.stream_url, apiBaseUrl)}
+                      onTimeUpdate={(event) => setPlayhead(event.currentTarget.currentTime)}
+                    />
+                    <CaptionOverlay
+                      cues={
+                        clips.find(
+                          (clip) =>
+                            clip.caption_cues?.generated &&
+                            playhead >= clip.start_time &&
+                            playhead <= clip.end_time
+                        )?.caption_cues
+                      }
+                      currentTime={playhead}
                     />
                   </div>
 

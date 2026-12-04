@@ -96,6 +96,54 @@ export interface Project {
   updated_at: string;
 }
 
+export interface CaptionWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface CaptionLine {
+  start: number;
+  end: number;
+  words: CaptionWord[];
+}
+
+export interface CaptionCues {
+  generated: boolean;
+  lines: CaptionLine[];
+}
+
+export interface AnalysisSuggestion {
+  id: string;
+  rank: number;
+  start_time: number;
+  end_time: number;
+  score: number;
+  reason: string;
+  excerpt: string;
+  components: Record<string, number>;
+  accepted_clip_id: string | null;
+  caption_lines: CaptionLine[];
+}
+
+export interface AnalysisJob {
+  id: string;
+  asset_id: string;
+  editing_profile: string;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  stage: string;
+  progress_pct: number;
+  error_message: string | null;
+  whisper_model: string;
+  device: string | null;
+  source_has_captions: boolean;
+  duration_seconds: number | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  suggestions: AnalysisSuggestion[];
+}
+
 export interface Clip {
   id: string;
   project_id: string;
@@ -114,6 +162,8 @@ export interface Clip {
   output_path: string | null;
   has_export: boolean;
   export_url: string | null;
+  caption_cues: CaptionCues | null;
+  caption_ass_path: string | null;
   created_at: string;
   updated_at: string;
 }

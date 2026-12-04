@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -44,6 +44,33 @@ def init_engine(settings: Settings | None = None) -> Engine:
         bind=_engine, autoflush=False, autocommit=False, expire_on_commit=False
     )
     return _engine
+
+
+def ensure_runtime_schema(engine: Engine) -> None:
+    """Add columns introduced after a database was first created (no data loss)."""
+    tables = set(inspect(engine).get_table_names())
+    additions = {
+        "clips": {
+            "caption_cues_json": "JSON",
+            "caption_ass_path": "TEXT",
+        },
+        "analysis_jobs": {
+            "source_has_captions": "BOOLEAN NOT NULL DEFAULT 0",
+        },
+    }
+    statements: list[str] = []
+    for table, columns_to_add in additions.items():
+        if table not in tables:
+            continue
+        existing = {column["name"] for column in inspect(engine).get_columns(table)}
+        for column, ddl in columns_to_add.items():
+            if column not in existing:
+                statements.append(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+    if not statements:
+        return
+    with engine.begin() as conn:
+        for statement in statements:
+            conn.execute(text(statement))
 
 
 def get_engine() -> Engine:

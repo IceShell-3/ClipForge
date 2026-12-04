@@ -23,6 +23,7 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { MediaLibraryPage } from "@/pages/MediaLibraryPage";
 import { StudioPage } from "@/pages/StudioPage";
 import { RenderQueuePage } from "@/pages/RenderQueuePage";
+import { AnalysisPage } from "@/pages/AnalysisPage";
 import { UpcomingPhasePage } from "@/pages/UpcomingPhasePage";
 
 type NavTab =
@@ -44,6 +45,7 @@ export function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [renders, setRenders] = useState<RenderJob[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [analysisAssetId, setAnalysisAssetId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [backendError, setBackendError] = useState<string | null>(null);
 
@@ -102,7 +104,7 @@ export function App() {
         ? `${renders.filter((r) => r.status === "running" || r.status === "queued").length} active`
         : String(renders.length),
     },
-    { id: "analysis", label: "AI Analysis", icon: Sparkles, badge: "Ph 2" },
+    { id: "analysis", label: "AI Analysis", icon: Sparkles },
     { id: "campaigns", label: "Campaigns", icon: ShieldCheck, badge: "Ph 4" },
     { id: "analytics", label: "Analytics & Earnings", icon: BarChart3, badge: "Ph 5" },
   ];
@@ -199,6 +201,10 @@ export function App() {
             apiBaseUrl={apiBaseUrl}
             onRefresh={refreshAll}
             onCreateProjectWithAsset={handleCreateProjectWithAsset}
+            onFindClips={(asset) => {
+              setAnalysisAssetId(asset.id);
+              setTab("analysis");
+            }}
           />
         )}
 
@@ -221,17 +227,17 @@ export function App() {
         )}
 
         {tab === "analysis" && (
-          <UpcomingPhasePage
-            title="AI Analysis Workspace"
-            phase="Phase 2"
-            description="Full-video transcription (Faster Whisper on CUDA), scene boundary detection (PySceneDetect), audio peaks/silence, OpenCV motion tracking, and configurable 0–100 highlight scoring estimates."
-            readinessNote="Phase 1 editing profiles and database columns (ai_score, selection_rationale) are already provisioned."
-            plannedCapabilities={[
-              "Local Faster Whisper GPU transcription with word timestamps and low-confidence review flags",
-              "PySceneDetect scene boundaries + audio energy & silence detection",
-              "Configurable weighted scoring (Opening Hook 25%, Entertainment 20%, Retention 20%, Narrative 15%, Visual 10%, Campaign 10%)",
-              "Interactive highlight boundary adjustment feeding directly into Project Studio & EDL",
-            ]}
+          <AnalysisPage
+            assets={media}
+            profiles={profiles}
+            projects={projects}
+            apiBaseUrl={apiBaseUrl}
+            initialAssetId={analysisAssetId}
+            onAccepted={(projectId) => {
+              setSelectedProjectId(projectId);
+              setTab("studio");
+              refreshAll();
+            }}
           />
         )}
 

@@ -1,0 +1,168 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AnalysisPage } from "@/pages/AnalysisPage";
+import { api } from "@/lib/api";
+import type { AnalysisJob, MediaAsset } from "@/lib/types";
+
+vi.mock("@/lib/api", () => ({
+  api: {
+    latestAnalysis: vi.fn(),
+    startAnalysis: vi.fn(),
+    getAnalysis: vi.fn(),
+    cancelAnalysis: vi.fn(),
+    nudgeSuggestion: vi.fn(),
+    acceptSuggestion: vi.fn(),
+  },
+  resolveApiUrl: (path: string) => path,
+}));
+
+const asset: MediaAsset = {
+  id: "asset-1",
+  filename: "interview.mp4",
+  media_type: "video",
+  source_path: "C:/clips/interview.mp4",
+  sha256: "abc",
+  file_size_bytes: 1000,
+  mime_type: "video/mp4",
+  duration_seconds: 30,
+  width: 1280,
+  height: 720,
+  fps: 30,
+  video_codec: "h264",
+  audio_codec: "aac",
+  has_audio: true,
+  has_thumbnail: false,
+  thumbnail_url: null,
+  stream_url: "/api/media/asset-1/stream",
+  metadata: {},
+  tags: [],
+  created_at: "2026-12-04T00:00:00Z",
+};
+
+function job(overrides: Partial<AnalysisJob>): AnalysisJob {
+  return {
+    id: "job-1",
+    asset_id: "asset-1",
+    editing_profile: "podcasts",
+    status: "running",
+    stage: "transcribe",
+    progress_pct: 40,
+    error_message: null,
+    whisper_model: "small",
+    device: "cpu",
+    source_has_captions: false,
+    duration_seconds: 30,
+    created_at: "2026-12-04T00:00:00Z",
+    started_at: "2026-12-04T00:00:01Z",
+    finished_at: null,
+    suggestions: [],
+    ...overrides,
+  };
+}
+
+describe("AnalysisPage", () => {
+  beforeEach(() => {
+    vi.mocked(api.latestAnalysis).mockResolvedValue(null);
+    vi.mocked(api.getAnalysis).mockResolvedValue(job({}));
+  });
+
+  it("shows a CPU transcription in progress", async () => {
+    vi.mocked(api.startAnalysis).mockResolvedValue(job({}));
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={() => undefined}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
+    expect(await screen.findByText(/Transcribing on CPU/i)).toBeInTheDocument();
+    expect(screen.getByText(/transcribe · 40%/i)).toBeInTheDocument();
+  });
+
+  it("sends the already-has-captions choice with Find clips", async () => {
+    vi.mocked(api.startAnalysis).mockResolvedValue(job({}));
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={() => undefined}
+      />
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: /already has captions/i }));
+    fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
+    await waitFor(() => expect(api.startAnalysis).toHaveBeenCalledWith("asset-1", "podcasts", true));
+  });
+
+  it("shows the analysis error and leaves the rail empty", async () => {
+    vi.mocked(api.startAnalysis).mockResolvedValue(
+      job({ status: "failed", stage: "transcribe", error_message: "Could not download the Whisper small model." })
+    );
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={() => undefined}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not download the Whisper small model.");
+    expect(screen.queryByRole("button", { name: /accept/i })).not.toBeInTheDocument();
+  });
+
+  it("accepts a suggestion and opens the project", async () => {
+    const onAccepted = vi.fn();
+    vi.mocked(api.startAnalysis).mockResolvedValue(
+      job({
+        status: "completed",
+        stage: "score",
+        progress_pct: 100,
+        device: "cuda",
+        suggestions: [
+          {
+            id: "sug-1",
+            rank: 1,
+            start_time: 1,
+            end_time: 12,
+            score: 86,
+            reason: "Hook in the opening, speech through the clip.",
+            excerpt: "The thing nobody tells",
+            components: {},
+            accepted_clip_id: null,
+            caption_lines: [
+              { start: 1, end: 2, words: [{ text: "The", start: 1, end: 1.4 }, { text: "thing", start: 1.4, end: 2 }] },
+            ],
+          },
+        ],
+      })
+    );
+    vi.mocked(api.acceptSuggestion).mockResolvedValue({
+      project_id: "project-9",
+      clip_id: "clip-9",
+      clip: {} as never,
+    });
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={onAccepted}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(onAccepted).toHaveBeenCalledWith("project-9"));
+    expect(api.acceptSuggestion).toHaveBeenCalledWith("sug-1");
+  });
+});

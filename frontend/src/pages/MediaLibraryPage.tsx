@@ -13,6 +13,7 @@ interface MediaLibraryPageProps {
   apiBaseUrl: string;
   onRefresh: () => Promise<void>;
   onCreateProjectWithAsset: (asset: MediaAsset) => Promise<void>;
+  onFindClips: (asset: MediaAsset) => void;
 }
 
 const MEDIA_TYPES = ["all", "video", "audio", "image", "logo", "subtitle", "reference"] as const;
@@ -22,6 +23,7 @@ export function MediaLibraryPage({
   apiBaseUrl,
   onRefresh,
   onCreateProjectWithAsset,
+  onFindClips,
 }: MediaLibraryPageProps) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -295,13 +297,19 @@ export function MediaLibraryPage({
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   {asset.media_type === "video" || asset.media_type === "reference" ? (
-                    <Button
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => onCreateProjectWithAsset(asset)}
-                    >
-                      New Clip Project
-                    </Button>
+                    <div className="flex flex-1 gap-2">
+                      <Button size="sm" className="flex-1" onClick={() => onFindClips(asset)}>
+                        Find clips
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => onCreateProjectWithAsset(asset)}
+                      >
+                        New Clip Project
+                      </Button>
+                    </div>
                   ) : (
                     <span className="text-xs text-muted-foreground">Ready for overlays/audio</span>
                   )}
