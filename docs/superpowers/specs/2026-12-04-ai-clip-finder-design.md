@@ -11,7 +11,7 @@ This slice does not call Ollama or any cloud model. Media never leaves the machi
 3. When scoring finishes, the rail lists up to eight suggestions. The first is selected.
 4. The player plays that range. The area under the player shows the signal score, a one-line reason, and a transcript excerpt.
 5. Nudge in steps the start earlier, to the next word or scene boundary. Nudge out steps the end later, the same way. Each step rescores from cached signals. A step that would leave the profile's length band, or that has no further boundary, leaves the suggestion unchanged and shows the reason.
-6. Accept creates a project when this video does not already have one with the same editing profile. It creates a draft clip with the suggestion's in and out, the profile's aspect ratio and reframe mode, `ai_score`, and `selection_rationale`. When the source has no caption track and the suggestion has words, Accept also attaches TikTok-style captions. It does not enqueue a render. The app opens Project Studio on that project and clip.
+6. Accept creates a project when this video does not already have one with the same editing profile. It creates a draft clip with the suggestion's in and out, the profile's aspect ratio and reframe mode, `ai_score`, and `selection_rationale`. When the source has no caption track, the job was not started with "Video already has captions" ticked, and the suggestion has words, Accept also attaches TikTok-style captions. It does not enqueue a render. The app opens Project Studio on that project and clip.
 
 Shrinking a suggestion is done in the Studio after Accept.
 
@@ -22,7 +22,8 @@ The existing left nav stays. AI Analysis replaces the Phase 2 placeholder. The b
 The screen is a player and a rail:
 
 - Header: filename, duration, selected profile.
-- Left: player locked to the selected range, excerpt, reason, signal score, Nudge in, Nudge out, Accept. When the suggestion has words and the source has no caption track, the player draws TikTok-style captions over the frame: up to three words, centered, bold white, the current word yellow.
+- Above Find clips: a "Video already has captions" checkbox, unchecked by default. Ticking it means the video has captions burned into the picture, so the job generates no TikTok captions. The app cannot detect burned-in captions automatically.
+- Left: player locked to the selected range, excerpt, reason, signal score, Nudge in, Nudge out, Accept. When the suggestion has words and captions are generated for the job, the player draws TikTok-style captions over the frame: up to three words, centered, bold white, the current word yellow.
 - Right: ranked rail. Each row shows score, start–end, duration, and a short reason. Selecting a row loads it in the player.
 
 Running, failed, and no-speech states:
@@ -50,7 +51,7 @@ Cache lives in `data/analysis/{asset_id}/` with `manifest.json` (`sha256`, `whis
 
 ## Suggestions and score
 
-When the transcript has words, candidate windows snap to word edges. When it has none, windows of the same length slide across the file on the 0.5 second energy grid and snap to a scene cut when one falls within 0.4 seconds of an edge. Length comes from the profile `pacing` field:
+When the transcript has words, candidate windows snap to word edges. A window starts on a sentence start: the first word of the file, a word after `.`, `?`, or `!`, or a word after a pause of at least 0.35 seconds. If no sentence start fits the length band, any word start is used. When the transcript has none, windows of the same length slide across the file on the 0.5 second energy grid and snap to a scene cut when one falls within 0.4 seconds of an edge. Length comes from the profile `pacing` field:
 
 - `fast`, `dynamic`, `timing_sensitive`: 8–20 seconds.
 - `measured`, `clear`, `structured`: 15–45 seconds.
@@ -61,7 +62,7 @@ Five measurements, each clamped to 0–1:
 
 | Profile weight | Measurement |
 | --- | --- |
-| `opening_hook` | Share of the first 2 seconds that contains a word or above-median energy |
+| `opening_hook` | Mean energy in the first 2 seconds of the window versus the mean energy of the rest of the window. 1 when the opening is at least twice as loud, scaled linearly below that, 0 when it is not louder. Speech fills most seconds, so word presence does not count |
 | `entertainment_value` | Mean audio energy in the window versus the file median |
 | `retention_potential` | Share of the window covered by words |
 | `narrative_completeness` | 1 when the start is within 0.4 seconds of a scene cut or a word gap of at least 0.35 seconds, and the end is on a word edge. 0.5 when only one side matches. 0 otherwise |
@@ -70,7 +71,7 @@ Five measurements, each clamped to 0–1:
 
 Remaining weights are divided by their sum so they still total 1. The signal score is the weighted sum times 100, rounded to the nearest integer.
 
-The reason is one sentence of up to three clauses. Take the two measurements with the highest weighted contribution. If the boundary measurement is 1 and is not already one of those two, add it. Clause text is fixed:
+The reason is one sentence of up to three clauses. Take the two measurements with the highest weighted contribution. Name a clause only when its measurement is at least 0.5. If the boundary measurement is 1 and is not already one of those two, add it. Clause text is fixed:
 
 - hook: "hook in the opening"
 - energy: "audio peak"
@@ -84,7 +85,7 @@ The excerpt is the first twelve words inside the range. It is empty when there a
 
 ## TikTok captions
 
-Generate captions only when both are true: the source has no subtitle stream and no sidecar `.srt`, `.vtt`, `.ass`, or `.ssa` with the same filename stem, and the suggestion has at least one word inside the clip. If either check fails, store no captions and burn nothing. Never invent caption text.
+Generate captions only when all three are true: the source has no subtitle stream, no sidecar `.srt`, `.vtt`, `.ass`, or `.ssa` with the same filename stem, and the analysis job was not started with "Video already has captions" ticked. The suggestion must also have at least one word inside the clip. If any check fails, store no captions and burn nothing. Never invent caption text.
 
 Cues are groups of at most 3 words, also breaking before a group would pass 18 characters. Times in the ASS file are relative to the clip start, because the export seeks to that start. Preview cues keep absolute source times.
 
@@ -104,7 +105,7 @@ A single worker thread runs jobs, using the same restart rule as renders: a job 
 
 Endpoints:
 
-- `POST /api/analysis` with `media_asset_id` and `editing_profile`. Video assets only. Unknown profile or missing asset is a 400 or 404.
+- `POST /api/analysis` with `media_asset_id`, `editing_profile`, and optional `source_has_captions` (default false). Video assets only. Unknown profile or missing asset is a 400 or 404.
 - `GET /api/analysis/{job_id}` returns the job and its suggestions.
 - `GET /api/analysis?media_asset_id=` returns the newest job for that video.
 - `POST /api/analysis/{job_id}/cancel`

@@ -50,6 +50,34 @@ def test_reason_names_signals_and_not_entertainment():
     assert "hook in the opening" in lowered
 
 
+def test_flat_opening_gets_no_hook_credit_even_with_words_everywhere():
+    words = _words(0.0, 40, step=0.5)
+    energy = [{"t": i * 0.5, "rms": 0.2} for i in range(80)]
+    result = score_window(
+        start=0.0,
+        end=20.0,
+        words=words,
+        scenes=[0.0],
+        energy=energy,
+        energy_median=0.2,
+        motion=[{"t": float(i), "rms": 0.1} for i in range(40)],
+        motion_median=0.1,
+        weights=renormalize_weights(PODCAST_WEIGHTS),
+    )
+    assert result["components"]["hook"] == 0.0
+    assert "hook in the opening" not in result["reason"].lower()
+
+
+def test_loud_opening_scores_hook_and_quiet_opening_does_not():
+    loud = [{"t": i * 0.5, "rms": 0.6 if i < 4 else 0.2} for i in range(80)]
+    quiet = [{"t": i * 0.5, "rms": 0.2 if i < 4 else 0.6} for i in range(80)]
+    common = dict(start=0.0, end=20.0, words=_words(0.0, 40, step=0.5), scenes=[0.0],
+                  energy_median=0.3, motion=[{"t": float(i), "rms": 0.1} for i in range(40)],
+                  motion_median=0.1, weights=renormalize_weights(PODCAST_WEIGHTS))
+    assert score_window(energy=loud, **common)["components"]["hook"] == 1.0
+    assert score_window(energy=quiet, **common)["components"]["hook"] == 0.0
+
+
 def test_measured_profile_keeps_top_windows_inside_the_band():
     words = _words(0.0, 80, step=0.5)
     suggestions = build_suggestions(

@@ -57,18 +57,25 @@ def _versus_median(mean: float | None, median: float) -> float:
     return _clamp(mean / (2.0 * median))
 
 
-def _hook(words: list[dict[str, Any]], energy: list[dict[str, float]], start: float, energy_median: float) -> float:
-    hook_end = start + 2.0
-    buckets = [sample for sample in energy if start <= float(sample["t"]) < hook_end]
-    if not buckets:
-        return 1.0 if _words_overlapping(words, start, hook_end) else 0.0
-    hits = 0
-    for sample in buckets:
-        t0 = float(sample["t"])
-        has_word = any(float(word["end"]) > t0 and float(word["start"]) < t0 + 0.5 for word in words)
-        if has_word or float(sample["rms"]) > energy_median:
-            hits += 1
-    return hits / len(buckets)
+HOOK_SECONDS = 2.0
+HOOK_LOUDER_BY = 1.0  # opening must be twice as loud as the rest of the window for full credit
+CLAUSE_MIN = 0.5  # a measurement must reach this before its clause is named in the reason
+
+
+def _hook(energy: list[dict[str, float]], start: float, end: float) -> float:
+    """Opening loudness against the rest of the window.
+
+    Speech fills almost every second, so "contains a word" says nothing about a
+    hook. A hook is an opening that is clearly louder than what follows it.
+    """
+    opening = _mean(energy, start, start + HOOK_SECONDS)
+    body = _mean(energy, start + HOOK_SECONDS, end)
+    if opening is None:
+        return 0.0
+    if body is None or body <= 1e-9:
+        return 1.0 if opening > 1e-9 else 0.0
+    lift = opening / body - 1.0
+    return _clamp(lift / HOOK_LOUDER_BY)
 
 
 def _speech(words: list[dict[str, Any]], start: float, end: float) -> float:
@@ -104,7 +111,7 @@ def _reason(components: dict[str, float], weights: dict[str, float]) -> str:
     chosen: list[str] = []
     for name in top:
         clause = CLAUSES[name]
-        if components[name] > 0 and clause not in chosen:
+        if components[name] >= CLAUSE_MIN and clause not in chosen:
             chosen.append(clause)
     if components["boundary"] >= 1.0 and CLAUSES["boundary"] not in chosen:
         chosen.append(CLAUSES["boundary"])
@@ -127,7 +134,7 @@ def score_window(
     weights: dict[str, float],
 ) -> dict[str, Any]:
     components = {
-        "hook": _hook(words, energy, start, energy_median),
+        "hook": _hook(energy, start, end),
         "energy": _versus_median(_mean(energy, start, end), energy_median),
         "speech": _speech(words, start, end),
         "boundary": _boundary(words, scenes, start, end),
