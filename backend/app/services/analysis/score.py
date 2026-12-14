@@ -122,8 +122,14 @@ def _hook_clause(components: dict[str, float]) -> str | None:
         return None
     loudness = components.get("loudness", 0.0)
     question_punch = components.get("question_punch", 0.0)
+    density = components.get("density", 0.0)
     spike = components.get("spike", 0.0)
-    named = {"loudness": loudness, "question_punch": question_punch, "spike": spike}
+    named = {
+        "loudness": loudness,
+        "question_punch": question_punch,
+        "density": density,
+        "spike": spike,
+    }
     strongest = max(named, key=lambda name: named[name])
     if loudness >= 0.5 and strongest == "loudness":
         return "loud cold open"

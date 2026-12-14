@@ -1,5 +1,5 @@
 from app.services.analysis.candidates import build_suggestions, nudge_range, pacing_band, word_windows
-from app.services.analysis.score import blend_hook, local_hook_features, renormalize_weights, score_window
+from app.services.analysis.score import _hook_clause, blend_hook, local_hook_features, renormalize_weights, score_window
 
 PODCAST_WEIGHTS = {
     "opening_hook": 0.25,
@@ -59,6 +59,19 @@ def test_question_opening_beats_flat_statement_in_local_hook():
     assert q["question_punch"] == 1.0
     assert flat["question_punch"] == 0.0
     assert q["local_hook"] > flat["local_hook"]
+
+
+def test_hook_clause_density_strongest_uses_strong_opening_pull_not_loud_cold_open():
+    components = {
+        "hook": 0.8,
+        "loudness": 0.6,
+        "question_punch": 0.0,
+        "density": 1.0,
+        "spike": 0.2,
+    }
+    assert components["loudness"] >= 0.5
+    assert components["density"] > components["loudness"]
+    assert _hook_clause(components) == "strong opening pull"
 
 
 def test_blend_hook_prefers_pull_when_present():
