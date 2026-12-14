@@ -5,6 +5,7 @@ from app.services.analysis.candidates import (
     pacing_band,
     word_windows,
 )
+from app.services.analysis.prompt_match import scale_weights_for_prompt
 from app.services.analysis.score import _hook_clause, blend_hook, local_hook_features, renormalize_weights, score_window
 
 PODCAST_WEIGHTS = {
@@ -24,6 +25,21 @@ def _words(start: float, count: int, step: float = 0.4) -> list[dict]:
         words.append({"text": f"w{i}", "start": round(t, 3), "end": round(t + 0.3, 3)})
         t += step
     return words
+
+
+def test_score_window_includes_match_weight_and_reason_clause():
+    words = _words(0.0, 40, step=0.5)
+    energy = [{"t": i * 0.5, "rms": 0.2} for i in range(80)]
+    weights = scale_weights_for_prompt(renormalize_weights(PODCAST_WEIGHTS))
+    result = score_window(
+        start=0.0, end=20.0, words=words, scenes=[0.0],
+        energy=energy, energy_median=0.2,
+        motion=[{"t": float(i), "rms": 0.1} for i in range(40)], motion_median=0.1,
+        weights=weights, match=0.9, match_token=None,
+    )
+    assert "matches your prompt" in result["reason"].lower()
+    assert result["components"]["match"] == 0.9
+    assert "viral" not in result["reason"].lower()
 
 
 def test_campaign_weight_is_dropped_and_the_rest_sum_to_one():

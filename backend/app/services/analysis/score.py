@@ -176,11 +176,33 @@ def _boundary(words: list[dict[str, Any]], scenes: list[float], start: float, en
     return 0.0
 
 
-def _reason(components: dict[str, float], weights: dict[str, float]) -> str:
+def _match_clause(match: float, match_token: str | None) -> str:
+    if match_token:
+        return f"mentions {match_token}"
+    return "matches your prompt"
+
+
+def _reason(
+    components: dict[str, float],
+    weights: dict[str, float],
+    *,
+    match: float | None = None,
+    match_token: str | None = None,
+) -> str:
     weighted = {name: components[name] * weights.get(name, 0.0) for name in MEASUREMENTS}
-    top = sorted(MEASUREMENTS, key=lambda name: weighted[name], reverse=True)[:2]
+    ranking = list(MEASUREMENTS)
+    if match is not None:
+        weighted["match"] = match * weights.get("match", 0.0)
+        ranking.append("match")
+    top = sorted(ranking, key=lambda name: weighted[name], reverse=True)[:2]
     chosen: list[str] = []
     for name in top:
+        if name == "match":
+            if match is not None and match >= CLAUSE_MIN:
+                clause = _match_clause(match, match_token)
+                if clause not in chosen:
+                    chosen.append(clause)
+            continue
         if name == "hook":
             clause = _hook_clause(components)
             if clause is not None and clause not in chosen:
@@ -209,6 +231,8 @@ def score_window(
     motion_median: float,
     weights: dict[str, float],
     pull: float | None = None,
+    match: float | None = None,
+    match_token: str | None = None,
 ) -> dict[str, Any]:
     features = local_hook_features(
         words=words, energy=energy, start=start, end=end, energy_median=energy_median
@@ -226,9 +250,13 @@ def score_window(
         "spike": features["spike"],
         "pull": pull,
     }
+    if match is not None:
+        components["match"] = match
     total = sum(components[name] * weights.get(name, 0.0) for name in MEASUREMENTS)
+    if match is not None:
+        total += match * weights.get("match", 0.0)
     return {
         "score": int(round(total * 100)),
-        "reason": _reason(components, weights),
+        "reason": _reason(components, weights, match=match, match_token=match_token),
         "components": components,
     }
