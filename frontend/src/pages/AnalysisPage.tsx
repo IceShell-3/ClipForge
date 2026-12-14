@@ -196,7 +196,8 @@ export function AnalysisPage({
             aria-label="Prompt"
             type="text"
             className="h-9 w-48 rounded-md border border-border bg-background px-2 text-sm"
-            placeholder="Optional prompt"
+            placeholder="e.g. dunks, funny bit, product demo"
+            maxLength={200}
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
           />
@@ -258,7 +259,8 @@ export function AnalysisPage({
         )}
       {job?.status === "completed" &&
         job.match_source === "keywords" &&
-        job.id === sessionKeywordsJobId && (
+        job.id === sessionKeywordsJobId &&
+        job.suggestions.length > 0 && (
           <p className="text-sm text-muted-foreground">Prompt matched with keywords.</p>
         )}
       {notice && (

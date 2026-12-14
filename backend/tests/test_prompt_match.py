@@ -28,6 +28,15 @@ def test_phrase_bonus_raises_floor():
     score = keyword_match(prompt="funny bit", words=words, start=0.0, end=2.0)
     assert score >= 0.85
 
+def test_phrase_bonus_does_not_match_inside_tokens():
+    words = [
+        {"text": "the", "start": 0.0, "end": 0.2},
+        {"text": "human", "start": 0.3, "end": 0.6},
+        {"text": "race", "start": 0.7, "end": 0.9},
+    ]
+    assert keyword_match(prompt="man", words=words, start=0.0, end=1.0) == 0.0
+
+
 def test_blend_match_and_weight_scale():
     assert blend_match(0.0, None) == 0.0
     assert abs(blend_match(0.0, 1.0) - 0.6) < 1e-9

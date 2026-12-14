@@ -209,10 +209,12 @@ def build_suggestions(
         if words
         else _energy_windows(duration, min_len, max_len, scenes)
     )
-    if prompt and words:
+    if prompt and words and matches is None:
         for seed in seed_prompt_windows(words, prompt, duration, min_len, max_len, windows):
             if seed not in windows:
                 windows.append(seed)
+    if prompt and matches is not None:
+        windows = list(matches.keys())
     active_weights = scale_weights_for_prompt(weights) if prompt else weights
     energy_median = _median([float(sample["rms"]) for sample in energy])
     motion_median = _median([float(sample["rms"]) for sample in motion])

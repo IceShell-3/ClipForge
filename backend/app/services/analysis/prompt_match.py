@@ -23,9 +23,14 @@ def _normalize_word(text: str) -> str:
 def keyword_match(*, prompt: str, words: list[dict[str, Any]], start: float, end: float) -> float:
     tokens = tokenize_prompt(prompt)
     window_words = [w for w in words if float(w["end"]) > start and float(w["start"]) < end]
-    joined = " ".join(_normalize_word(w["text"]) for w in window_words).strip()
-    token_phrase = " ".join(tokens)
-    phrase_hit = bool(token_phrase) and token_phrase in joined
+    window_tokens = [_normalize_word(w["text"]) for w in window_words]
+    phrase_hit = False
+    if tokens and len(tokens) <= len(window_tokens):
+        width = len(tokens)
+        for i in range(len(window_tokens) - width + 1):
+            if window_tokens[i : i + width] == tokens:
+                phrase_hit = True
+                break
     if not tokens:
         return 0.0
     present = sum(1 for t in tokens if any(_normalize_word(w["text"]) == t for w in window_words))

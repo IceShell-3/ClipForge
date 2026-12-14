@@ -349,12 +349,12 @@ class AnalysisQueue:
                 job.ollama_model = ollama_model
                 job.match_source = match_source
                 min_len, _max_len = pacing_band(pacing)
-                if job.prompt and not suggestions:
-                    job.error_message = "No clips matched that prompt."
-                elif not suggestions and float(signals["duration"]) < min_len:
+                if not suggestions and float(signals["duration"]) < min_len:
                     job.error_message = "Video is shorter than this profile's clip length."
-                elif not words:
+                elif not suggestions and not words:
                     job.error_message = "No speech detected. Scores use audio energy and motion only."
+                elif job.prompt and not suggestions and words:
+                    job.error_message = "No clips matched that prompt."
                 for rank, item in enumerate(suggestions, start=1):
                     db.add(
                         AnalysisSuggestion(
