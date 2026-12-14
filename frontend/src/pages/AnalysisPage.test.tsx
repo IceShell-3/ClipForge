@@ -55,6 +55,8 @@ function job(overrides: Partial<AnalysisJob>): AnalysisJob {
     created_at: "2026-12-04T00:00:00Z",
     started_at: "2026-12-04T00:00:01Z",
     finished_at: null,
+    hook_source: "signals",
+    ollama_model: null,
     suggestions: [],
     ...overrides,
   };
@@ -164,5 +166,60 @@ describe("AnalysisPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
     await waitFor(() => expect(onAccepted).toHaveBeenCalledWith("project-9"));
     expect(api.acceptSuggestion).toHaveBeenCalledWith("sug-1");
+  });
+
+  it("shows Ollama opening-pull progress", async () => {
+    vi.mocked(api.startAnalysis).mockResolvedValue(
+      job({ status: "running", stage: "opening_pull", progress_pct: 90, device: "cpu" })
+    );
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={() => undefined}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
+    expect(await screen.findByText(/Scoring opening pull with Ollama/i)).toBeInTheDocument();
+  });
+
+  it("notes local signals after completion when hook_source is signals", async () => {
+    vi.mocked(api.startAnalysis).mockResolvedValue(
+      job({
+        status: "completed",
+        stage: "score",
+        progress_pct: 100,
+        hook_source: "signals",
+        suggestions: [
+          {
+            id: "s1",
+            rank: 1,
+            start_time: 0,
+            end_time: 15,
+            score: 70,
+            reason: "Strong opening pull.",
+            excerpt: "Wait for it",
+            components: {},
+            accepted_clip_id: null,
+            caption_lines: [],
+          },
+        ],
+      })
+    );
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={() => undefined}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
+    expect(await screen.findByText(/Opening pull from local signals/i)).toBeInTheDocument();
   });
 });

@@ -203,6 +203,9 @@ export function AnalysisPage({
           {job?.device === "cpu" && job.stage === "transcribe" && (
             <p className="mt-2 text-indigo-300">Transcribing on CPU.</p>
           )}
+          {job?.stage === "opening_pull" && (
+            <p className="mt-2 text-indigo-300">Scoring opening pull with Ollama.</p>
+          )}
         </div>
       )}
 
@@ -215,6 +218,9 @@ export function AnalysisPage({
         <div role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
           {job.error_message}
         </div>
+      )}
+      {job?.status === "completed" && job.hook_source === "signals" && (
+        <p className="text-sm text-muted-foreground">Opening pull from local signals.</p>
       )}
       {notice && (
         <div role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">

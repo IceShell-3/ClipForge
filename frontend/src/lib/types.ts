@@ -141,6 +141,8 @@ export interface AnalysisJob {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  hook_source: "signals" | "ollama";
+  ollama_model: string | null;
   suggestions: AnalysisSuggestion[];
 }
 
