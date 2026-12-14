@@ -22,7 +22,14 @@ from app.services.analysis.candidates import (
     cull_overlapping_windows,
     nudge_range,
     pacing_band,
+    seed_prompt_windows,
     word_windows,
+)
+from app.services.analysis.prompt_match import (
+    blend_match,
+    keyword_match,
+    match_token_for_window,
+    scale_weights_for_prompt,
 )
 from app.services.analysis.captions import build_tiktok_captions
 from app.services.analysis.score import HOOK_SECONDS, mean_rms, renormalize_weights, score_window
@@ -108,6 +115,7 @@ class AnalysisQueue:
         asset: MediaAsset,
         editing_profile: str,
         source_has_captions: bool = False,
+        prompt: str | None = None,
     ) -> AnalysisJob:
         _profile(self._settings, editing_profile)
         if asset.media_type not in ("video", "reference"):
@@ -119,6 +127,7 @@ class AnalysisQueue:
             stage="queued",
             whisper_model="small",
             source_has_captions=source_has_captions,
+            prompt=prompt,
         )
         db.add(job)
         db.commit()
@@ -196,15 +205,28 @@ class AnalysisQueue:
             energy = list(signals["energy"])
             motion = list(signals["motion"])
             min_len, max_len = pacing_band(pacing)
+            with self._session_factory() as db:
+                job = db.get(AnalysisJob, job_id)
+                if job is None or job.status == "cancelled":
+                    return
+                prompt = job.prompt
             windows = (
                 word_windows(words, duration, min_len, max_len)
                 if words
                 else _energy_windows(duration, min_len, max_len, scenes)
             )
+            if prompt and words:
+                for seed in seed_prompt_windows(words, prompt, duration, min_len, max_len, list(windows)):
+                    if seed not in windows:
+                        windows.append(seed)
+            pre_score_weights = scale_weights_for_prompt(weights) if prompt else weights
             energy_median = _median([float(sample["rms"]) for sample in energy])
             motion_median = _median([float(sample["rms"]) for sample in motion])
             pre_scored: list[tuple[tuple[float, float], float]] = []
             for start, end in windows:
+                keyword_score: float | None = None
+                if prompt:
+                    keyword_score = keyword_match(prompt=prompt, words=words, start=start, end=end)
                 result = score_window(
                     start=start,
                     end=end,
@@ -214,8 +236,9 @@ class AnalysisQueue:
                     energy_median=energy_median,
                     motion=motion,
                     motion_median=motion_median,
-                    weights=weights,
+                    weights=pre_score_weights,
                     pull=None,
+                    match=blend_match(keyword_score, None) if prompt and keyword_score is not None else None,
                 )
                 pre_scored.append(((round(start, 3), round(end, 3)), float(result["score"])))
             pre_scored.sort(key=lambda item: item[1], reverse=True)
@@ -247,6 +270,55 @@ class AnalysisQueue:
                     if pull is not None:
                         pulls[(start, end)] = pull
 
+            matches: dict[tuple[float, float], float] | None = None
+            match_tokens: dict[tuple[float, float], str] | None = None
+            semantics: dict[tuple[float, float], float | None] | None = None
+            match_source = "none"
+            if prompt:
+                matches = {}
+                match_tokens = {}
+                semantics = {}
+                saw_semantic = False
+                if ollama_hook.ollama_reachable(self._settings):
+                    with self._session_factory() as db:
+                        job = db.get(AnalysisJob, job_id)
+                        if job is None or job.status == "cancelled":
+                            return
+                        job.stage = "prompt_match"
+                        job.progress_pct = 95
+                        db.commit()
+                    for start, end in top_keys:
+                        with self._session_factory() as db:
+                            job = db.get(AnalysisJob, job_id)
+                            if job is None or job.status == "cancelled":
+                                return
+                        key = (round(start, 3), round(end, 3))
+                        keyword_score = keyword_match(prompt=prompt, words=words, start=start, end=end)
+                        semantic = ollama_hook.score_prompt_match(
+                            settings=self._settings,
+                            prompt=prompt,
+                            excerpt=_excerpt(words, start, end),
+                            start=start,
+                            end=end,
+                        )
+                        if semantic is not None:
+                            saw_semantic = True
+                        semantics[key] = semantic
+                        matches[key] = blend_match(keyword_score, semantic)
+                        token = match_token_for_window(prompt=prompt, words=words, start=start, end=end)
+                        if token:
+                            match_tokens[key] = token
+                else:
+                    for start, end in top_keys:
+                        key = (round(start, 3), round(end, 3))
+                        keyword_score = keyword_match(prompt=prompt, words=words, start=start, end=end)
+                        semantics[key] = None
+                        matches[key] = blend_match(keyword_score, None)
+                        token = match_token_for_window(prompt=prompt, words=words, start=start, end=end)
+                        if token:
+                            match_tokens[key] = token
+                match_source = "ollama" if saw_semantic else "keywords"
+
             suggestions = build_suggestions(
                 words=words,
                 scenes=scenes,
@@ -256,6 +328,10 @@ class AnalysisQueue:
                 pacing=pacing,
                 weights=weights,
                 pulls=pulls or None,
+                prompt=prompt,
+                matches=matches,
+                match_tokens=match_tokens,
+                semantics=semantics,
             )
             hook_source = "ollama" if pulls else "signals"
             ollama_model = self._settings.ollama_model if pulls else None
@@ -271,8 +347,11 @@ class AnalysisQueue:
                 job.finished_at = _now()
                 job.hook_source = hook_source
                 job.ollama_model = ollama_model
+                job.match_source = match_source
                 min_len, _max_len = pacing_band(pacing)
-                if not suggestions and float(signals["duration"]) < min_len:
+                if job.prompt and not suggestions:
+                    job.error_message = "No clips matched that prompt."
+                elif not suggestions and float(signals["duration"]) < min_len:
                     job.error_message = "Video is shorter than this profile's clip length."
                 elif not words:
                     job.error_message = "No speech detected. Scores use audio energy and motion only."
@@ -315,24 +394,44 @@ class AnalysisQueue:
 
 def _rescore_suggestion(suggestion: AnalysisSuggestion, job: AnalysisJob, profile: dict[str, Any]) -> None:
     weights = renormalize_weights(profile.get("scoring_weights") or {})
+    words = list(job.words_json or [])
     energy = list(job.energy_json or [])
     motion = list(job.motion_json or [])
+    match: float | None = None
+    match_token: str | None = None
+    keyword_score: float | None = None
+    active_weights = weights
+    if job.prompt:
+        active_weights = scale_weights_for_prompt(weights)
+        keyword_score = keyword_match(
+            prompt=job.prompt, words=words, start=suggestion.start_time, end=suggestion.end_time
+        )
+        match = blend_match(keyword_score, None)
+        match_token = match_token_for_window(
+            prompt=job.prompt, words=words, start=suggestion.start_time, end=suggestion.end_time
+        )
     result = score_window(
         start=suggestion.start_time,
         end=suggestion.end_time,
-        words=list(job.words_json or []),
+        words=words,
         scenes=[float(value) for value in (job.scenes_json or [])],
         energy=energy,
         energy_median=_median([float(sample["rms"]) for sample in energy]),
         motion=motion,
         motion_median=_median([float(sample["rms"]) for sample in motion]),
-        weights=weights,
+        weights=active_weights,
         pull=None,
+        match=match,
+        match_token=match_token,
     )
+    components = dict(result["components"])
+    if job.prompt:
+        components["keyword_match"] = keyword_score
+        components["semantic"] = None
     suggestion.score = result["score"]
     suggestion.reason = result["reason"]
-    suggestion.excerpt = _excerpt(list(job.words_json or []), suggestion.start_time, suggestion.end_time)
-    suggestion.components_json = result["components"]
+    suggestion.excerpt = _excerpt(words, suggestion.start_time, suggestion.end_time)
+    suggestion.components_json = components
 
 
 def nudge_suggestion(db: Session, suggestion_id: str, edge: str, settings: Settings) -> tuple[AnalysisSuggestion, str | None]:

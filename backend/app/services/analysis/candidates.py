@@ -4,6 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.services.analysis.prompt_match import (
+    MATCH_MIN,
+    _normalize_word,
+    blend_match,
+    keyword_match,
+    match_token_for_window,
+    scale_weights_for_prompt,
+    tokenize_prompt,
+)
 from app.services.analysis.score import score_window
 
 PACING_BANDS: dict[str, tuple[float, float]] = {
@@ -126,6 +135,57 @@ def cull_overlapping_windows(
     return kept
 
 
+def seed_prompt_windows(
+    words: list[dict[str, Any]],
+    prompt: str,
+    duration: float,
+    min_len: float,
+    max_len: float,
+    existing: list[tuple[float, float]],
+) -> list[tuple[float, float]]:
+    tokens = set(tokenize_prompt(prompt))
+    if not tokens:
+        return []
+    target = (min_len + max_len) / 2
+    ends = [float(word["end"]) for word in words]
+    sentence_starts = _sentence_start_indices(words)
+    seeds: list[tuple[float, float]] = []
+    pool = list(existing) + seeds
+    for index, word in enumerate(words):
+        if _normalize_word(str(word["text"])) not in tokens:
+            continue
+        hit_start = float(word["start"])
+        start = hit_start
+        nearest_sentence: float | None = None
+        for sentence_index in sentence_starts:
+            sentence_start = float(words[sentence_index]["start"])
+            if abs(sentence_start - hit_start) <= 0.4:
+                if nearest_sentence is None or abs(sentence_start - hit_start) < abs(nearest_sentence - hit_start):
+                    nearest_sentence = sentence_start
+        if nearest_sentence is not None:
+            start = nearest_sentence
+        start = round(start, 3)
+        desired = start + target
+        options = [
+            end
+            for end in ends
+            if start + min_len - 0.05 <= end <= min(duration, start + max_len) + 0.05
+        ]
+        if not options:
+            continue
+        end = round(min(options, key=lambda value: abs(value - desired)), 3)
+        if end <= start or end - start < min_len - 0.05 or end - start > max_len + 0.05:
+            continue
+        pair = (start, end)
+        if any(_overlap_ratio(pair, other) > 0.5 for other in pool):
+            continue
+        seeds.append(pair)
+        pool.append(pair)
+        if len(seeds) >= 3:
+            break
+    return seeds
+
+
 def build_suggestions(
     *,
     words: list[dict[str, Any]],
@@ -136,6 +196,10 @@ def build_suggestions(
     pacing: str,
     weights: dict[str, float],
     pulls: dict[tuple[float, float], float] | None = None,
+    prompt: str | None = None,
+    matches: dict[tuple[float, float], float] | None = None,
+    match_tokens: dict[tuple[float, float], str] | None = None,
+    semantics: dict[tuple[float, float], float | None] | None = None,
 ) -> list[dict[str, Any]]:
     min_len, max_len = pacing_band(pacing)
     if duration < min_len:
@@ -145,12 +209,33 @@ def build_suggestions(
         if words
         else _energy_windows(duration, min_len, max_len, scenes)
     )
+    if prompt and words:
+        for seed in seed_prompt_windows(words, prompt, duration, min_len, max_len, windows):
+            if seed not in windows:
+                windows.append(seed)
+    active_weights = scale_weights_for_prompt(weights) if prompt else weights
     energy_median = _median([float(sample["rms"]) for sample in energy])
     motion_median = _median([float(sample["rms"]) for sample in motion])
     scored: list[dict[str, Any]] = []
     for start, end in windows:
         key = (round(start, 3), round(end, 3))
         pull = None if not pulls else pulls.get(key)
+        match: float | None = None
+        match_token: str | None = None
+        keyword_score: float | None = None
+        semantic_score: float | None = None
+        if prompt:
+            keyword_score = keyword_match(prompt=prompt, words=words, start=start, end=end)
+            if matches is not None and key in matches:
+                match = matches[key]
+            else:
+                match = blend_match(keyword_score, None)
+            if match_tokens is not None and key in match_tokens:
+                match_token = match_tokens[key]
+            else:
+                match_token = match_token_for_window(prompt=prompt, words=words, start=start, end=end)
+            if semantics is not None and key in semantics:
+                semantic_score = semantics[key]
         result = score_window(
             start=start,
             end=end,
@@ -160,9 +245,18 @@ def build_suggestions(
             energy_median=energy_median,
             motion=motion,
             motion_median=motion_median,
-            weights=weights,
+            weights=active_weights,
             pull=pull,
+            match=match,
+            match_token=match_token,
         )
+        components = dict(result["components"])
+        if prompt:
+            components["keyword_match"] = keyword_score
+            if semantic_score is not None:
+                components["semantic"] = semantic_score
+        if prompt and match is not None and match < MATCH_MIN:
+            continue
         scored.append(
             {
                 "start": start,
@@ -170,7 +264,7 @@ def build_suggestions(
                 "score": result["score"],
                 "reason": result["reason"],
                 "excerpt": _excerpt(words, start, end),
-                "components": result["components"],
+                "components": components,
             }
         )
     scored.sort(key=lambda item: item["score"], reverse=True)

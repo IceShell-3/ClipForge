@@ -34,6 +34,16 @@ def keyword_match(*, prompt: str, words: list[dict[str, Any]], start: float, end
         ratio = max(ratio, 0.85)
     return max(0.0, min(1.0, ratio))
 
+def match_token_for_window(*, prompt: str, words: list[dict[str, Any]], start: float, end: float) -> str | None:
+    tokens = tokenize_prompt(prompt)
+    if not tokens:
+        return None
+    window_words = [w for w in words if float(w["end"]) > start and float(w["start"]) < end]
+    hits = {token for token in tokens if any(_normalize_word(w["text"]) == token for w in window_words)}
+    if len(hits) == 1:
+        return next(iter(hits))
+    return None
+
 def blend_match(keyword: float, semantic: float | None) -> float:
     if semantic is None:
         return max(0.0, min(1.0, keyword))
