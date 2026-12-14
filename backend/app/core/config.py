@@ -33,6 +33,10 @@ class Settings(BaseSettings):
 
     external_ai_consent: bool = Field(default=False)
 
+    ollama_base_url: str = Field(default="http://127.0.0.1:11434")
+    ollama_model: str = Field(default="llama3.2")
+    ollama_hook_timeout_ms: int = Field(default=5000, ge=500, le=60000)
+
     @property
     def data_path(self) -> Path:
         p = Path(self.data_dir)
