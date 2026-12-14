@@ -23,6 +23,7 @@ class AnalysisCreateRequest(BaseModel):
     media_asset_id: str = Field(..., min_length=1)
     editing_profile: str = Field(..., min_length=1, max_length=64)
     source_has_captions: bool = Field(default=False)
+    prompt: str | None = None
 
 
 class NudgeRequest(BaseModel):
@@ -56,6 +57,8 @@ class AnalysisJobResponse(BaseModel):
     duration_seconds: float | None
     hook_source: str
     ollama_model: str | None
+    prompt: str | None
+    match_source: str
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -93,6 +96,8 @@ def serialize_job(db: Session, job: AnalysisJob) -> AnalysisJobResponse:
         duration_seconds=job.duration_seconds,
         hook_source=job.hook_source,
         ollama_model=job.ollama_model,
+        prompt=job.prompt,
+        match_source=job.match_source,
         created_at=job.created_at,
         started_at=job.started_at,
         finished_at=job.finished_at,
@@ -139,12 +144,16 @@ def start_analysis(
     asset = db.get(MediaAsset, payload.media_asset_id)
     if asset is None:
         raise HTTPException(status_code=404, detail="Media asset not found")
+    prompt = None if payload.prompt is None else (payload.prompt.strip() or None)
+    if prompt is not None and len(prompt) > 200:
+        raise HTTPException(status_code=400, detail="Prompt must be 200 characters or fewer")
     try:
         job = _queue(request).enqueue(
             db,
             asset=asset,
             editing_profile=payload.editing_profile,
             source_has_captions=payload.source_has_captions,
+            prompt=prompt,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

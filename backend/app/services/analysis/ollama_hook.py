@@ -1,4 +1,4 @@
-"""Optional localhost Ollama scoring for opening pull. Never sends media files."""
+"""Optional localhost Ollama scoring for opening pull and prompt match. Never sends media files."""
 
 from __future__ import annotations
 
@@ -40,6 +40,46 @@ def score_opening_pull(
             json={
                 "model": settings.ollama_model,
                 "prompt": prompt,
+                "stream": False,
+                "options": {"temperature": 0},
+            },
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        raw = str(response.json().get("response", "")).strip()
+    except Exception:
+        return None
+    match = _FLOAT.search(raw)
+    if not match:
+        return None
+    value = float(match.group(1))
+    if 0.0 <= value <= 1.0:
+        return value
+    return None
+
+
+def score_prompt_match(
+    *,
+    settings: Settings,
+    prompt: str,
+    excerpt: str,
+    start: float,
+    end: float,
+) -> float | None:
+    ollama_prompt = (
+        "You score how well a video clip answers a viewer's search prompt. "
+        "Reply with ONLY a number from 0 to 1. "
+        "1 means the clip strongly satisfies what the viewer asked for. "
+        f"Prompt: {prompt!r}. Clip excerpt: {excerpt!r}. "
+        f"Clip span seconds: {start:.1f}–{end:.1f}."
+    )
+    timeout = settings.ollama_hook_timeout_ms / 1000.0
+    try:
+        response = httpx.post(
+            f"{settings.ollama_base_url.rstrip('/')}/api/generate",
+            json={
+                "model": settings.ollama_model,
+                "prompt": ollama_prompt,
                 "stream": False,
                 "options": {"temperature": 0},
             },

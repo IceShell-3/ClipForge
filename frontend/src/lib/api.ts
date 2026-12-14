@@ -169,15 +169,23 @@ export const api = {
   retryRender: (jobId: string) =>
     apiFetch<RenderJob>(`/api/renders/${jobId}/retry`, { method: "POST" }),
 
-  startAnalysis: (mediaAssetId: string, editingProfile: string, sourceHasCaptions = false) =>
-    apiFetch<AnalysisJob>("/api/analysis", {
+  startAnalysis: (
+    mediaAssetId: string,
+    editingProfile: string,
+    sourceHasCaptions = false,
+    prompt = ""
+  ) => {
+    const trimmed = prompt.trim();
+    return apiFetch<AnalysisJob>("/api/analysis", {
       method: "POST",
       body: JSON.stringify({
         media_asset_id: mediaAssetId,
         editing_profile: editingProfile,
         source_has_captions: sourceHasCaptions,
+        ...(trimmed ? { prompt: trimmed } : {}),
       }),
-    }),
+    });
+  },
   getAnalysis: (jobId: string) => apiFetch<AnalysisJob>(`/api/analysis/${jobId}`),
   latestAnalysis: (mediaAssetId: string) =>
     apiFetch<AnalysisJob | null>(`/api/analysis?media_asset_id=${encodeURIComponent(mediaAssetId)}`),

@@ -35,6 +35,8 @@ export function AnalysisPage({
   const [busy, setBusy] = useState(false);
   const [sourceHasCaptions, setSourceHasCaptions] = useState(false);
   const [sessionSignalsJobId, setSessionSignalsJobId] = useState<string | null>(null);
+  const [sessionKeywordsJobId, setSessionKeywordsJobId] = useState<string | null>(null);
+  const [prompt, setPrompt] = useState("");
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const asset = videos.find((item) => item.id === assetId) ?? null;
@@ -60,6 +62,7 @@ export function AnalysisPage({
   useEffect(() => {
     if (!assetId) return;
     setSessionSignalsJobId(null);
+    setSessionKeywordsJobId(null);
     let cancelled = false;
     api
       .latestAnalysis(assetId)
@@ -85,6 +88,9 @@ export function AnalysisPage({
           if (next.status === "completed" && next.hook_source === "signals") {
             setSessionSignalsJobId(next.id);
           }
+          if (next.status === "completed" && next.match_source === "keywords") {
+            setSessionKeywordsJobId(next.id);
+          }
         })
         .catch((err: unknown) => setNotice(err instanceof Error ? err.message : "Could not refresh analysis"));
     }, 1000);
@@ -103,13 +109,18 @@ export function AnalysisPage({
     setBusy(true);
     setNotice(null);
     try {
-      const started = await api.startAnalysis(assetId, profileId, sourceHasCaptions);
+      const started = await api.startAnalysis(assetId, profileId, sourceHasCaptions, prompt);
       setJob(started);
       setSelectedId(started.suggestions[0]?.id ?? null);
       if (started.status === "completed" && started.hook_source === "signals") {
         setSessionSignalsJobId(started.id);
       } else {
         setSessionSignalsJobId(null);
+      }
+      if (started.status === "completed" && started.match_source === "keywords") {
+        setSessionKeywordsJobId(started.id);
+      } else {
+        setSessionKeywordsJobId(null);
       }
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Could not start analysis");
@@ -181,6 +192,15 @@ export function AnalysisPage({
               </option>
             ))}
           </select>
+          <input
+            aria-label="Prompt"
+            type="text"
+            className="h-9 w-48 rounded-md border border-border bg-background px-2 text-sm"
+            placeholder="e.g. dunks, funny bit, product demo"
+            maxLength={200}
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+          />
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
@@ -216,6 +236,9 @@ export function AnalysisPage({
           {job?.stage === "opening_pull" && (
             <p className="mt-2 text-indigo-300">Scoring opening pull with Ollama.</p>
           )}
+          {job?.stage === "prompt_match" && (
+            <p className="mt-2 text-indigo-300">Matching prompt with Ollama.</p>
+          )}
         </div>
       )}
 
@@ -233,6 +256,12 @@ export function AnalysisPage({
         job.hook_source === "signals" &&
         job.id === sessionSignalsJobId && (
           <p className="text-sm text-muted-foreground">Opening pull from local signals.</p>
+        )}
+      {job?.status === "completed" &&
+        job.match_source === "keywords" &&
+        job.id === sessionKeywordsJobId &&
+        job.suggestions.length > 0 && (
+          <p className="text-sm text-muted-foreground">Prompt matched with keywords.</p>
         )}
       {notice && (
         <div role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">

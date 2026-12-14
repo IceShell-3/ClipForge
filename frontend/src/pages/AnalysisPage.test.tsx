@@ -57,6 +57,8 @@ function job(overrides: Partial<AnalysisJob>): AnalysisJob {
     finished_at: null,
     hook_source: "signals",
     ollama_model: null,
+    prompt: null,
+    match_source: "none",
     suggestions: [],
     ...overrides,
   };
@@ -99,7 +101,9 @@ describe("AnalysisPage", () => {
     );
     fireEvent.click(screen.getByRole("checkbox", { name: /already has captions/i }));
     fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
-    await waitFor(() => expect(api.startAnalysis).toHaveBeenCalledWith("asset-1", "podcasts", true));
+    await waitFor(() =>
+      expect(api.startAnalysis).toHaveBeenLastCalledWith("asset-1", "podcasts", true, "")
+    );
   });
 
   it("shows the analysis error and leaves the rail empty", async () => {
@@ -258,5 +262,79 @@ describe("AnalysisPage", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
     expect(await screen.findByText(/Opening pull from local signals/i)).toBeInTheDocument();
+  });
+
+  it("sends the prompt with Find clips", async () => {
+    vi.mocked(api.startAnalysis).mockResolvedValue(job({}));
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={() => undefined}
+      />
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /prompt/i }), { target: { value: "dunks" } });
+    fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
+    await waitFor(() => expect(api.startAnalysis).toHaveBeenCalledWith("asset-1", "podcasts", false, "dunks"));
+  });
+
+  it("shows Matching prompt with Ollama when stage is prompt_match", async () => {
+    vi.mocked(api.startAnalysis).mockResolvedValue(
+      job({ status: "running", stage: "prompt_match", progress_pct: 75, device: "cpu", prompt: "dunks" })
+    );
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={() => undefined}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
+    expect(await screen.findByText("Matching prompt with Ollama.")).toBeInTheDocument();
+  });
+
+  it("shows session keywords note when match_source is keywords after completion", async () => {
+    vi.mocked(api.startAnalysis).mockResolvedValue(
+      job({
+        status: "completed",
+        stage: "score",
+        progress_pct: 100,
+        prompt: "dunks",
+        match_source: "keywords",
+        suggestions: [
+          {
+            id: "s1",
+            rank: 1,
+            start_time: 0,
+            end_time: 15,
+            score: 70,
+            reason: "Matched dunk highlight.",
+            excerpt: "huge dunk",
+            components: {},
+            accepted_clip_id: null,
+            caption_lines: [],
+          },
+        ],
+      })
+    );
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={() => undefined}
+      />
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /prompt/i }), { target: { value: "dunks" } });
+    fireEvent.click(screen.getByRole("button", { name: /find clips/i }));
+    expect(await screen.findByText("Prompt matched with keywords.")).toBeInTheDocument();
   });
 });

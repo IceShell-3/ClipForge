@@ -58,6 +58,8 @@ def ensure_runtime_schema(engine: Engine) -> None:
             "source_has_captions": "BOOLEAN NOT NULL DEFAULT 0",
             "hook_source": "VARCHAR(16) NOT NULL DEFAULT 'signals'",
             "ollama_model": "VARCHAR(64)",
+            "prompt": "TEXT",
+            "match_source": "VARCHAR(16) NOT NULL DEFAULT 'none'",
         },
     }
     statements: list[str] = []

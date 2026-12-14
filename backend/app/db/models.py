@@ -187,6 +187,8 @@ class AnalysisJob(Base):
     streams_json: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
     hook_source: Mapped[str] = mapped_column(String(16), nullable=False, default="signals")
     ollama_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    match_source: Mapped[str] = mapped_column(String(16), nullable=False, default="none")
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

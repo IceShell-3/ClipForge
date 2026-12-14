@@ -241,6 +241,67 @@ def test_nudge_clears_pull_and_skips_ollama(client, tmp_path: Path, monkeypatch)
     assert pull_calls["nudge"] == 0
 
 
+def test_analysis_stores_prompt_and_keywords_match_source(client, tmp_path: Path, monkeypatch):
+    video = _sample_video(tmp_path)
+    imported = client.post("/api/media/import", json={"path": str(video)})
+    assert imported.status_code == 200, imported.text
+    asset_id = imported.json()["asset"]["id"]
+
+    words = []
+    t = 0.0
+    for i in range(60):
+        words.append({"text": "dunks" if i % 5 == 0 else "play", "start": round(t, 3), "end": round(t + 0.3, 3)})
+        t += 0.4
+
+    monkeypatch.setattr("app.services.analysis.jobs.transcribe_media", lambda _p, _s: (words, "cpu"))
+    monkeypatch.setattr(
+        "app.services.analysis.jobs.collect_signals",
+        lambda _p, _s: {
+            "duration": 30.0,
+            "scenes": [0.2],
+            "energy": [{"t": i * 0.5, "rms": 0.5} for i in range(60)],
+            "motion": [{"t": float(i), "rms": 0.2} for i in range(30)],
+            "streams": [{"codec_type": "video"}, {"codec_type": "audio"}],
+        },
+    )
+    monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: False)
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming", "prompt": "dunks"},
+    )
+    assert created.status_code == 200, created.text
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+    assert job["prompt"] == "dunks"
+    assert job["match_source"] == "keywords"
+    assert job["suggestions"]
+
+
+def test_overlong_prompt_returns_400(client, tmp_path: Path, monkeypatch):
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming", "prompt": "x" * 201},
+    )
+    assert created.status_code == 400, created.text
+
+
+def test_no_match_sets_banner_message(client, tmp_path: Path, monkeypatch):
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: False)
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming", "prompt": "xyzzyimpossible"},
+    )
+    assert created.status_code == 200, created.text
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+    assert job["suggestions"] == []
+    assert job["error_message"] == "No clips matched that prompt."
+
+
 def test_completed_job_signals_when_ollama_returns_no_pulls(client, tmp_path: Path, monkeypatch):
     asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
     monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: True)
