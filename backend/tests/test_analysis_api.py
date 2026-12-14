@@ -139,3 +139,72 @@ def test_accept_adds_tiktok_captions_when_the_source_has_none(client, tmp_path: 
     renders = client.get("/api/renders")
     assert renders.status_code == 200
     assert renders.json() == []
+
+
+def _poll_analysis_job(client, job_id: str, *, attempts: int = 100) -> dict:
+    job = client.get(f"/api/analysis/{job_id}").json()
+    for _ in range(attempts):
+        if job["status"] in ("completed", "failed", "cancelled"):
+            return job
+        time.sleep(0.05)
+        job = client.get(f"/api/analysis/{job_id}").json()
+    return job
+
+
+def _analysis_fixture(client, tmp_path: Path, monkeypatch) -> str:
+    video = _sample_video(tmp_path)
+    imported = client.post("/api/media/import", json={"path": str(video)})
+    assert imported.status_code == 200, imported.text
+    asset_id = imported.json()["asset"]["id"]
+
+    words = [{"text": "ship", "start": round(i * 0.4, 3), "end": round(i * 0.4 + 0.3, 3)} for i in range(60)]
+    monkeypatch.setattr("app.services.analysis.jobs.transcribe_media", lambda _p, _s: (words, "cpu"))
+    monkeypatch.setattr(
+        "app.services.analysis.jobs.collect_signals",
+        lambda _p, _s: {
+            "duration": 30.0,
+            "scenes": [0.2],
+            "energy": [{"t": i * 0.5, "rms": 0.5} for i in range(60)],
+            "motion": [{"t": float(i), "rms": 0.2} for i in range(30)],
+            "streams": [{"codec_type": "video"}, {"codec_type": "audio"}],
+        },
+    )
+    return asset_id
+
+
+def test_completed_job_records_signals_hook_source_when_ollama_down(client, tmp_path: Path, monkeypatch):
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: False)
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming"},
+    )
+    assert created.status_code == 200, created.text
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+    assert job["hook_source"] == "signals"
+    assert job["ollama_model"] is None
+
+
+def test_completed_job_records_ollama_when_pulls_return(client, tmp_path: Path, monkeypatch):
+    from app.core.config import get_settings
+
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: True)
+    monkeypatch.setattr(
+        "app.services.analysis.ollama_hook.score_opening_pull",
+        lambda **kwargs: 0.9,
+    )
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming"},
+    )
+    assert created.status_code == 200, created.text
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+    assert job["hook_source"] == "ollama"
+    assert job["ollama_model"] == get_settings().ollama_model
+    assert job["suggestions"]
+    assert job["suggestions"][0]["components"].get("pull") == 0.9

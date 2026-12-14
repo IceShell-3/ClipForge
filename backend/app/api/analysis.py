@@ -54,6 +54,8 @@ class AnalysisJobResponse(BaseModel):
     device: str | None
     source_has_captions: bool
     duration_seconds: float | None
+    hook_source: str
+    ollama_model: str | None
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -89,6 +91,8 @@ def serialize_job(db: Session, job: AnalysisJob) -> AnalysisJobResponse:
         device=job.device,
         source_has_captions=bool(job.source_has_captions),
         duration_seconds=job.duration_seconds,
+        hook_source=job.hook_source,
+        ollama_model=job.ollama_model,
         created_at=job.created_at,
         started_at=job.started_at,
         finished_at=job.finished_at,

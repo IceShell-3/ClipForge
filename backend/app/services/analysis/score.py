@@ -48,6 +48,9 @@ def _mean(samples: list[dict[str, float]], start: float, end: float) -> float | 
     return sum(values) / len(values)
 
 
+mean_rms = _mean
+
+
 def _versus_median(mean: float | None, median: float) -> float:
     if mean is None:
         return 0.0

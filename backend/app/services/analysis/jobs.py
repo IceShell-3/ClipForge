@@ -15,9 +15,16 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import Settings
 from app.core.security import ensure_within_directory
 from app.db.models import AnalysisJob, AnalysisSuggestion, Clip, MediaAsset, Project
-from app.services.analysis.candidates import build_suggestions, nudge_range, pacing_band
+from app.services.analysis import ollama_hook
+from app.services.analysis.candidates import (
+    _energy_windows,
+    build_suggestions,
+    nudge_range,
+    pacing_band,
+    word_windows,
+)
 from app.services.analysis.captions import build_tiktok_captions
-from app.services.analysis.score import renormalize_weights, score_window
+from app.services.analysis.score import HOOK_SECONDS, mean_rms, renormalize_weights, score_window
 from app.services.analysis.signals import collect_signals as collect_signal_bundle
 from app.services.analysis.transcribe import transcribe_media as transcribe_file
 from app.services.edl import ASPECT_RATIO_DIMENSIONS
@@ -182,15 +189,71 @@ class AnalysisQueue:
             words, device = transcribe_media(source, self._settings)
             profile = _profile(self._settings, profile_id)
             weights = renormalize_weights(profile.get("scoring_weights") or {})
+            pacing = str(profile.get("pacing") or "measured")
+            duration = float(signals["duration"])
+            scenes = list(signals["scenes"])
+            energy = list(signals["energy"])
+            motion = list(signals["motion"])
+            min_len, max_len = pacing_band(pacing)
+            windows = (
+                word_windows(words, duration, min_len, max_len)
+                if words
+                else _energy_windows(duration, min_len, max_len, scenes)
+            )
+            energy_median = _median([float(sample["rms"]) for sample in energy])
+            motion_median = _median([float(sample["rms"]) for sample in motion])
+            pre_scored: list[tuple[tuple[float, float], float]] = []
+            for start, end in windows:
+                result = score_window(
+                    start=start,
+                    end=end,
+                    words=words,
+                    scenes=scenes,
+                    energy=energy,
+                    energy_median=energy_median,
+                    motion=motion,
+                    motion_median=motion_median,
+                    weights=weights,
+                    pull=None,
+                )
+                pre_scored.append(((round(start, 3), round(end, 3)), float(result["score"])))
+            pre_scored.sort(key=lambda item: item[1], reverse=True)
+            top_keys = [key for key, _ in pre_scored[:24]]
+
+            pulls: dict[tuple[float, float], float] = {}
+            if ollama_hook.ollama_reachable(self._settings):
+                with self._session_factory() as db:
+                    job = db.get(AnalysisJob, job_id)
+                    if job is None or job.status == "cancelled":
+                        return
+                    job.stage = "opening_pull"
+                    job.progress_pct = 90
+                    db.commit()
+                for start, end in top_keys:
+                    opening_mean = mean_rms(energy, start, start + HOOK_SECONDS) or 0.0
+                    body_mean = mean_rms(energy, start + HOOK_SECONDS, end) or 0.0
+                    pull = ollama_hook.score_opening_pull(
+                        settings=self._settings,
+                        words_text=_excerpt(words, start, end),
+                        duration=end - start,
+                        opening_mean=opening_mean,
+                        body_mean=body_mean,
+                    )
+                    if pull is not None:
+                        pulls[(start, end)] = pull
+
             suggestions = build_suggestions(
                 words=words,
-                scenes=list(signals["scenes"]),
-                energy=list(signals["energy"]),
-                motion=list(signals["motion"]),
-                duration=float(signals["duration"]),
-                pacing=str(profile.get("pacing") or "measured"),
+                scenes=scenes,
+                energy=energy,
+                motion=motion,
+                duration=duration,
+                pacing=pacing,
                 weights=weights,
+                pulls=pulls or None,
             )
+            hook_source = "ollama" if pulls else "signals"
+            ollama_model = self._settings.ollama_model if pulls else None
             with self._session_factory() as db:
                 job = db.get(AnalysisJob, job_id)
                 if job is None or job.status == "cancelled":
@@ -201,7 +264,9 @@ class AnalysisQueue:
                 job.progress_pct = 100
                 job.status = "completed"
                 job.finished_at = _now()
-                min_len, _max_len = pacing_band(str(profile.get("pacing") or "measured"))
+                job.hook_source = hook_source
+                job.ollama_model = ollama_model
+                min_len, _max_len = pacing_band(pacing)
                 if not suggestions and float(signals["duration"]) < min_len:
                     job.error_message = "Video is shorter than this profile's clip length."
                 elif not words:
@@ -257,6 +322,7 @@ def _rescore_suggestion(suggestion: AnalysisSuggestion, job: AnalysisJob, profil
         motion=motion,
         motion_median=_median([float(sample["rms"]) for sample in motion]),
         weights=weights,
+        pull=None,
     )
     suggestion.score = result["score"]
     suggestion.reason = result["reason"]

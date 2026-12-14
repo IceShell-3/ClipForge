@@ -119,6 +119,7 @@ def build_suggestions(
     duration: float,
     pacing: str,
     weights: dict[str, float],
+    pulls: dict[tuple[float, float], float] | None = None,
 ) -> list[dict[str, Any]]:
     min_len, max_len = pacing_band(pacing)
     if duration < min_len:
@@ -132,6 +133,8 @@ def build_suggestions(
     motion_median = _median([float(sample["rms"]) for sample in motion])
     scored: list[dict[str, Any]] = []
     for start, end in windows:
+        key = (round(start, 3), round(end, 3))
+        pull = None if not pulls else pulls.get(key)
         result = score_window(
             start=start,
             end=end,
@@ -142,6 +145,7 @@ def build_suggestions(
             motion=motion,
             motion_median=motion_median,
             weights=weights,
+            pull=pull,
         )
         scored.append(
             {

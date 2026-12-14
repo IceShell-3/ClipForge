@@ -185,6 +185,8 @@ class AnalysisJob(Base):
     energy_json: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
     motion_json: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
     streams_json: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    hook_source: Mapped[str] = mapped_column(String(16), nullable=False, default="signals")
+    ollama_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
