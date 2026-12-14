@@ -110,6 +110,22 @@ def _overlap_ratio(left: tuple[float, float], right: tuple[float, float]) -> flo
     return intersection / shorter
 
 
+def cull_overlapping_windows(
+    windows: list[tuple[float, float]],
+    *,
+    threshold: float = 0.5,
+    limit: int | None = None,
+) -> list[tuple[float, float]]:
+    kept: list[tuple[float, float]] = []
+    for pair in windows:
+        if any(_overlap_ratio(pair, other) > threshold for other in kept):
+            continue
+        kept.append(pair)
+        if limit is not None and len(kept) >= limit:
+            break
+    return kept
+
+
 def build_suggestions(
     *,
     words: list[dict[str, Any]],
@@ -158,15 +174,12 @@ def build_suggestions(
             }
         )
     scored.sort(key=lambda item: item["score"], reverse=True)
-    kept: list[dict[str, Any]] = []
-    for item in scored:
-        pair = (item["start"], item["end"])
-        if any(_overlap_ratio(pair, (other["start"], other["end"])) > 0.5 for other in kept):
-            continue
-        kept.append(item)
-        if len(kept) == 8:
-            break
-    return kept
+    order = cull_overlapping_windows(
+        [(item["start"], item["end"]) for item in scored],
+        limit=8,
+    )
+    by_pair = {(item["start"], item["end"]): item for item in scored}
+    return [by_pair[pair] for pair in order]
 
 
 def nudge_range(

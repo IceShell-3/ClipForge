@@ -1,4 +1,10 @@
-from app.services.analysis.candidates import build_suggestions, nudge_range, pacing_band, word_windows
+from app.services.analysis.candidates import (
+    build_suggestions,
+    cull_overlapping_windows,
+    nudge_range,
+    pacing_band,
+    word_windows,
+)
 from app.services.analysis.score import _hook_clause, blend_hook, local_hook_features, renormalize_weights, score_window
 
 PODCAST_WEIGHTS = {
@@ -59,6 +65,24 @@ def test_question_opening_beats_flat_statement_in_local_hook():
     assert q["question_punch"] == 1.0
     assert flat["question_punch"] == 0.0
     assert q["local_hook"] > flat["local_hook"]
+
+
+def test_multi_word_question_in_opening_gets_full_question_punch():
+    words = [
+        {"text": "Did", "start": 0.0, "end": 0.2},
+        {"text": "you", "start": 0.25, "end": 0.4},
+        {"text": "know", "start": 0.45, "end": 0.65},
+        {"text": "this?", "start": 0.7, "end": 1.0},
+    ]
+    energy = [{"t": i * 0.5, "rms": 0.2} for i in range(40)]
+    features = local_hook_features(words=words, energy=energy, start=0.0, end=20.0, energy_median=0.2)
+    assert features["question_punch"] == 1.0
+
+
+def test_overlap_cull_keeps_high_scoring_non_overlapping_windows_first():
+    windows = [(0.0, 20.0), (1.0, 21.0), (40.0, 60.0)]
+    kept = cull_overlapping_windows(windows, limit=2)
+    assert kept == [(0.0, 20.0), (40.0, 60.0)]
 
 
 def test_hook_clause_density_strongest_uses_strong_opening_pull_not_loud_cold_open():

@@ -90,7 +90,15 @@ def local_hook_features(
     question_punch = 0.0
     if opening_words:
         first = str(opening_words[0]["text"]).strip()
-        if first.endswith("?"):
+        line_ends_question = False
+        for word in opening_words:
+            text = str(word["text"]).strip()
+            if text.endswith("?"):
+                line_ends_question = True
+                break
+            if text.endswith(".") or text.endswith("!"):
+                break
+        if line_ends_question:
             question_punch = 1.0
         elif first.lower().strip(".,!") in OPENER_WORDS:
             question_punch = 0.5

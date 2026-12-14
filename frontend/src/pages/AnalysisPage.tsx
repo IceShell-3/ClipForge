@@ -34,6 +34,7 @@ export function AnalysisPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sourceHasCaptions, setSourceHasCaptions] = useState(false);
+  const [sessionSignalsJobId, setSessionSignalsJobId] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const asset = videos.find((item) => item.id === assetId) ?? null;
@@ -58,6 +59,7 @@ export function AnalysisPage({
 
   useEffect(() => {
     if (!assetId) return;
+    setSessionSignalsJobId(null);
     let cancelled = false;
     api
       .latestAnalysis(assetId)
@@ -80,6 +82,9 @@ export function AnalysisPage({
         .then((next) => {
           setJob(next);
           setSelectedId((current) => current ?? next.suggestions[0]?.id ?? null);
+          if (next.status === "completed" && next.hook_source === "signals") {
+            setSessionSignalsJobId(next.id);
+          }
         })
         .catch((err: unknown) => setNotice(err instanceof Error ? err.message : "Could not refresh analysis"));
     }, 1000);
@@ -101,6 +106,11 @@ export function AnalysisPage({
       const started = await api.startAnalysis(assetId, profileId, sourceHasCaptions);
       setJob(started);
       setSelectedId(started.suggestions[0]?.id ?? null);
+      if (started.status === "completed" && started.hook_source === "signals") {
+        setSessionSignalsJobId(started.id);
+      } else {
+        setSessionSignalsJobId(null);
+      }
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Could not start analysis");
     } finally {
@@ -219,9 +229,11 @@ export function AnalysisPage({
           {job.error_message}
         </div>
       )}
-      {job?.status === "completed" && job.hook_source === "signals" && (
-        <p className="text-sm text-muted-foreground">Opening pull from local signals.</p>
-      )}
+      {job?.status === "completed" &&
+        job.hook_source === "signals" &&
+        job.id === sessionSignalsJobId && (
+          <p className="text-sm text-muted-foreground">Opening pull from local signals.</p>
+        )}
       {notice && (
         <div role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {notice}

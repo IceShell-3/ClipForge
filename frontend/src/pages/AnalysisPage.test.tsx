@@ -186,6 +186,43 @@ describe("AnalysisPage", () => {
     expect(await screen.findByText(/Scoring opening pull with Ollama/i)).toBeInTheDocument();
   });
 
+  it("does not note local signals for a historical latest analysis", async () => {
+    vi.mocked(api.latestAnalysis).mockResolvedValue(
+      job({
+        status: "completed",
+        stage: "score",
+        progress_pct: 100,
+        hook_source: "signals",
+        suggestions: [
+          {
+            id: "s1",
+            rank: 1,
+            start_time: 0,
+            end_time: 15,
+            score: 70,
+            reason: "Strong opening pull.",
+            excerpt: "Wait for it",
+            components: {},
+            accepted_clip_id: null,
+            caption_lines: [],
+          },
+        ],
+      })
+    );
+    render(
+      <AnalysisPage
+        assets={[asset]}
+        profiles={[{ id: "podcasts", name: "Podcasts", description: "", default_aspect_ratio: "9:16", default_reframe_mode: "center_crop", audio_target_lufs: -14, pacing: "measured" }]}
+        projects={[]}
+        apiBaseUrl=""
+        initialAssetId="asset-1"
+        onAccepted={() => undefined}
+      />
+    );
+    await waitFor(() => expect(api.latestAnalysis).toHaveBeenCalled());
+    expect(screen.queryByText(/Opening pull from local signals/i)).not.toBeInTheDocument();
+  });
+
   it("notes local signals after completion when hook_source is signals", async () => {
     vi.mocked(api.startAnalysis).mockResolvedValue(
       job({

@@ -19,6 +19,7 @@ from app.services.analysis import ollama_hook
 from app.services.analysis.candidates import (
     _energy_windows,
     build_suggestions,
+    cull_overlapping_windows,
     nudge_range,
     pacing_band,
     word_windows,
@@ -218,7 +219,7 @@ class AnalysisQueue:
                 )
                 pre_scored.append(((round(start, 3), round(end, 3)), float(result["score"])))
             pre_scored.sort(key=lambda item: item[1], reverse=True)
-            top_keys = [key for key, _ in pre_scored[:24]]
+            top_keys = cull_overlapping_windows([key for key, _ in pre_scored], limit=12)
 
             pulls: dict[tuple[float, float], float] = {}
             if ollama_hook.ollama_reachable(self._settings):
