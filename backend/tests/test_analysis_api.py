@@ -208,3 +208,53 @@ def test_completed_job_records_ollama_when_pulls_return(client, tmp_path: Path, 
     assert job["ollama_model"] == get_settings().ollama_model
     assert job["suggestions"]
     assert job["suggestions"][0]["components"].get("pull") == 0.9
+
+
+def test_nudge_clears_pull_and_skips_ollama(client, tmp_path: Path, monkeypatch):
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: True)
+
+    pull_calls = {"nudge": 0}
+
+    def counting_score(**kwargs):
+        pull_calls["nudge"] += 1
+        return 0.9
+
+    monkeypatch.setattr("app.services.analysis.ollama_hook.score_opening_pull", counting_score)
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming"},
+    )
+    assert created.status_code == 200, created.text
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+    assert job["suggestions"][0]["components"].get("pull") == 0.9
+
+    pull_calls["nudge"] = 0
+    suggestion_id = job["suggestions"][0]["id"]
+    nudged = client.post(f"/api/analysis/suggestions/{suggestion_id}/nudge", json={"edge": "end"})
+    assert nudged.status_code == 200, nudged.text
+    body = nudged.json()
+    nudged_suggestion = next(s for s in body["suggestions"] if s["id"] == suggestion_id)
+    assert nudged_suggestion["components"].get("pull") is None
+    assert pull_calls["nudge"] == 0
+
+
+def test_completed_job_signals_when_ollama_returns_no_pulls(client, tmp_path: Path, monkeypatch):
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: True)
+    monkeypatch.setattr(
+        "app.services.analysis.ollama_hook.score_opening_pull",
+        lambda **kwargs: None,
+    )
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming"},
+    )
+    assert created.status_code == 200, created.text
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+    assert job["hook_source"] == "signals"
+    assert job["ollama_model"] is None

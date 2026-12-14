@@ -230,6 +230,10 @@ class AnalysisQueue:
                     job.progress_pct = 90
                     db.commit()
                 for start, end in top_keys:
+                    with self._session_factory() as db:
+                        job = db.get(AnalysisJob, job_id)
+                        if job is None or job.status == "cancelled":
+                            return
                     opening_mean = mean_rms(energy, start, start + HOOK_SECONDS) or 0.0
                     body_mean = mean_rms(energy, start + HOOK_SECONDS, end) or 0.0
                     pull = ollama_hook.score_opening_pull(
