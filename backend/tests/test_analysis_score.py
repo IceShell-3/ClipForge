@@ -1,5 +1,5 @@
 from app.services.analysis.candidates import build_suggestions, nudge_range, pacing_band, word_windows
-from app.services.analysis.score import renormalize_weights, score_window
+from app.services.analysis.score import blend_hook, local_hook_features, renormalize_weights, score_window
 
 PODCAST_WEIGHTS = {
     "opening_hook": 0.25,
@@ -47,7 +47,49 @@ def test_reason_names_signals_and_not_entertainment():
     assert "entertainment" not in result["reason"].lower()
     assert "viral" not in result["reason"].lower()
     lowered = result["reason"].lower()
-    assert "hook in the opening" in lowered
+    assert "hook in the opening" not in lowered
+
+
+def test_question_opening_beats_flat_statement_in_local_hook():
+    words_q = [{"text": "Really?", "start": 0.0, "end": 0.4}, {"text": "yes", "start": 0.5, "end": 0.8}]
+    words_flat = [{"text": "The", "start": 0.0, "end": 0.2}, {"text": "car", "start": 0.3, "end": 0.5}]
+    energy = [{"t": i * 0.5, "rms": 0.2} for i in range(40)]
+    q = local_hook_features(words=words_q, energy=energy, start=0.0, end=20.0, energy_median=0.2)
+    flat = local_hook_features(words=words_flat, energy=energy, start=0.0, end=20.0, energy_median=0.2)
+    assert q["question_punch"] == 1.0
+    assert flat["question_punch"] == 0.0
+    assert q["local_hook"] > flat["local_hook"]
+
+
+def test_blend_hook_prefers_pull_when_present():
+    assert blend_hook(0.0, None) == 0.0
+    assert abs(blend_hook(0.0, 1.0) - 0.6) < 1e-9
+    assert abs(blend_hook(1.0, 0.0) - 0.4) < 1e-9
+
+
+def test_score_window_reason_uses_clipforge_hook_clauses_not_old_hook_string():
+    loud = [{"t": i * 0.5, "rms": 0.8 if i < 4 else 0.2} for i in range(80)]
+    words = [{"text": "Wait", "start": 0.0, "end": 0.3}, {"text": "for", "start": 0.4, "end": 0.6}] + [
+        {"text": f"w{i}", "start": 1.0 + i * 0.4, "end": 1.3 + i * 0.4} for i in range(40)
+    ]
+    result = score_window(
+        start=0.0,
+        end=20.0,
+        words=words,
+        scenes=[0.0],
+        energy=loud,
+        energy_median=0.3,
+        motion=[{"t": float(i), "rms": 0.1} for i in range(40)],
+        motion_median=0.1,
+        weights=renormalize_weights(PODCAST_WEIGHTS),
+        pull=0.9,
+    )
+    lowered = result["reason"].lower()
+    assert "hook in the opening" not in lowered
+    assert "viral" not in lowered
+    assert result["components"]["pull"] == 0.9
+    assert "local_hook" in result["components"]
+    assert any(phrase in lowered for phrase in ("strong opening pull", "loud cold open", "question up front"))
 
 
 def test_flat_opening_gets_no_hook_credit_even_with_words_everywhere():
@@ -64,8 +106,12 @@ def test_flat_opening_gets_no_hook_credit_even_with_words_everywhere():
         motion_median=0.1,
         weights=renormalize_weights(PODCAST_WEIGHTS),
     )
-    assert result["components"]["hook"] == 0.0
-    assert "hook in the opening" not in result["reason"].lower()
+    assert result["components"]["hook"] < 0.5
+    lowered = result["reason"].lower()
+    assert "hook in the opening" not in lowered
+    assert "strong opening pull" not in lowered
+    assert "loud cold open" not in lowered
+    assert "question up front" not in lowered
 
 
 def test_loud_opening_scores_hook_and_quiet_opening_does_not():
@@ -74,8 +120,11 @@ def test_loud_opening_scores_hook_and_quiet_opening_does_not():
     common = dict(start=0.0, end=20.0, words=_words(0.0, 40, step=0.5), scenes=[0.0],
                   energy_median=0.3, motion=[{"t": float(i), "rms": 0.1} for i in range(40)],
                   motion_median=0.1, weights=renormalize_weights(PODCAST_WEIGHTS))
-    assert score_window(energy=loud, **common)["components"]["hook"] == 1.0
-    assert score_window(energy=quiet, **common)["components"]["hook"] == 0.0
+    loud_hook = score_window(energy=loud, **common)["components"]["hook"]
+    quiet_hook = score_window(energy=quiet, **common)["components"]["hook"]
+    assert loud_hook > quiet_hook
+    assert loud_hook >= 0.5
+    assert quiet_hook < 0.5
 
 
 def test_measured_profile_keeps_top_windows_inside_the_band():

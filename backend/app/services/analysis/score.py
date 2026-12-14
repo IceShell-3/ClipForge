@@ -13,7 +13,6 @@ PROFILE_TO_MEASUREMENT = {
     "visual_interest": "motion",
 }
 CLAUSES = {
-    "hook": "hook in the opening",
     "energy": "audio peak",
     "speech": "speech through the clip",
     "boundary": "in-point on a sentence",
@@ -60,6 +59,8 @@ def _versus_median(mean: float | None, median: float) -> float:
 HOOK_SECONDS = 2.0
 HOOK_LOUDER_BY = 1.0  # opening must be twice as loud as the rest of the window for full credit
 CLAUSE_MIN = 0.5  # a measurement must reach this before its clause is named in the reason
+OPENER_WORDS = frozenset({"look", "wait", "stop", "never", "always", "hey", "wow"})
+LOCAL_HOOK_WEIGHTS = {"loudness": 0.45, "question_punch": 0.25, "density": 0.15, "spike": 0.15}
 
 
 def _hook(energy: list[dict[str, float]], start: float, end: float) -> float:
@@ -76,6 +77,59 @@ def _hook(energy: list[dict[str, float]], start: float, end: float) -> float:
         return 1.0 if opening > 1e-9 else 0.0
     lift = opening / body - 1.0
     return _clamp(lift / HOOK_LOUDER_BY)
+
+
+def local_hook_features(
+    *, words: list[dict[str, Any]], energy: list[dict[str, float]], start: float, end: float, energy_median: float
+) -> dict[str, float]:
+    loudness = _hook(energy, start, end)
+    opening_words = _words_overlapping(words, start, start + HOOK_SECONDS)
+    question_punch = 0.0
+    if opening_words:
+        first = str(opening_words[0]["text"]).strip()
+        if first.endswith("?"):
+            question_punch = 1.0
+        elif first.lower().strip(".,!") in OPENER_WORDS:
+            question_punch = 0.5
+    density = _speech(words, start, start + HOOK_SECONDS)
+    opening_samples = [float(s["rms"]) for s in energy if start <= float(s["t"]) < start + HOOK_SECONDS]
+    peak = max(opening_samples) if opening_samples else 0.0
+    spike = _versus_median(peak, energy_median)
+    local = (
+        LOCAL_HOOK_WEIGHTS["loudness"] * loudness
+        + LOCAL_HOOK_WEIGHTS["question_punch"] * question_punch
+        + LOCAL_HOOK_WEIGHTS["density"] * density
+        + LOCAL_HOOK_WEIGHTS["spike"] * spike
+    )
+    return {
+        "loudness": loudness,
+        "question_punch": question_punch,
+        "density": density,
+        "spike": spike,
+        "local_hook": _clamp(local),
+    }
+
+
+def blend_hook(local_hook: float, pull: float | None) -> float:
+    if pull is None:
+        return _clamp(local_hook)
+    return _clamp(0.4 * local_hook + 0.6 * float(pull))
+
+
+def _hook_clause(components: dict[str, float]) -> str | None:
+    hook = components.get("hook", 0.0)
+    if hook < CLAUSE_MIN:
+        return None
+    loudness = components.get("loudness", 0.0)
+    question_punch = components.get("question_punch", 0.0)
+    spike = components.get("spike", 0.0)
+    named = {"loudness": loudness, "question_punch": question_punch, "spike": spike}
+    strongest = max(named, key=lambda name: named[name])
+    if loudness >= 0.5 and strongest == "loudness":
+        return "loud cold open"
+    if question_punch >= 0.5 and strongest == "question_punch":
+        return "question up front"
+    return "strong opening pull"
 
 
 def _speech(words: list[dict[str, Any]], start: float, end: float) -> float:
@@ -110,6 +164,11 @@ def _reason(components: dict[str, float], weights: dict[str, float]) -> str:
     top = sorted(MEASUREMENTS, key=lambda name: weighted[name], reverse=True)[:2]
     chosen: list[str] = []
     for name in top:
+        if name == "hook":
+            clause = _hook_clause(components)
+            if clause is not None and clause not in chosen:
+                chosen.append(clause)
+            continue
         clause = CLAUSES[name]
         if components[name] >= CLAUSE_MIN and clause not in chosen:
             chosen.append(clause)
@@ -132,13 +191,23 @@ def score_window(
     motion: list[dict[str, float]],
     motion_median: float,
     weights: dict[str, float],
+    pull: float | None = None,
 ) -> dict[str, Any]:
-    components = {
-        "hook": _hook(energy, start, end),
+    features = local_hook_features(
+        words=words, energy=energy, start=start, end=end, energy_median=energy_median
+    )
+    components: dict[str, Any] = {
+        "hook": blend_hook(features["local_hook"], pull),
         "energy": _versus_median(_mean(energy, start, end), energy_median),
         "speech": _speech(words, start, end),
         "boundary": _boundary(words, scenes, start, end),
         "motion": _versus_median(_mean(motion, start, end), motion_median),
+        "local_hook": features["local_hook"],
+        "loudness": features["loudness"],
+        "question_punch": features["question_punch"],
+        "density": features["density"],
+        "spike": features["spike"],
+        "pull": pull,
     }
     total = sum(components[name] * weights.get(name, 0.0) for name in MEASUREMENTS)
     return {
