@@ -143,6 +143,8 @@ export interface AnalysisJob {
   finished_at: string | null;
   hook_source: "signals" | "ollama";
   ollama_model: string | null;
+  prompt: string | null;
+  match_source: "none" | "keywords" | "ollama";
   suggestions: AnalysisSuggestion[];
 }
 
