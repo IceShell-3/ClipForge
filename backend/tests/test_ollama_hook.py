@@ -45,6 +45,30 @@ def test_score_opening_pull_returns_none_on_timeout(monkeypatch):
     )
 
 
+def test_score_prompt_match_parses_float(monkeypatch):
+    def fake_post(url, json=None, timeout=None):
+        return FakeResponse(200, {"response": "0.7"})
+
+    monkeypatch.setattr(ollama_hook.httpx, "post", fake_post)
+    value = ollama_hook.score_prompt_match(
+        settings=Settings(), prompt="dunks", excerpt="what a dunk", start=1.0, end=15.0
+    )
+    assert abs(value - 0.7) < 1e-9
+
+
+def test_score_prompt_match_none_on_error(monkeypatch):
+    def fake_post(url, json=None, timeout=None):
+        raise ollama_hook.httpx.TimeoutException("slow")
+
+    monkeypatch.setattr(ollama_hook.httpx, "post", fake_post)
+    assert (
+        ollama_hook.score_prompt_match(
+            settings=Settings(), prompt="x", excerpt="y", start=0.0, end=10.0
+        )
+        is None
+    )
+
+
 def test_ollama_reachable_false_on_connection_error(monkeypatch):
     def fake_get(url, timeout=None):
         raise ollama_hook.httpx.ConnectError("down")
