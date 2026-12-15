@@ -74,6 +74,10 @@ class Settings(BaseSettings):
         return self.data_path / "models"
 
     @property
+    def reframe_dir(self) -> Path:
+        return self.data_path / "reframe"
+
+    @property
     def config_dir(self) -> Path:
         return REPO_ROOT / "config"
 
@@ -101,6 +105,7 @@ class Settings(BaseSettings):
             self.logs_dir,
             self.captions_dir,
             self.models_dir,
+            self.reframe_dir,
         ):
             d.mkdir(parents=True, exist_ok=True)
 

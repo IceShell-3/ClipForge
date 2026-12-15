@@ -12,21 +12,71 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
-from app.core.security import ensure_within_directory, sanitize_filename
+from app.core.security import SecurityValidationError, ensure_within_directory, sanitize_filename
 from app.db.models import Clip, MediaAsset, RenderJob
 from app.services.activity import record_activity
 from app.services.analysis.captions import ffmpeg_subtitles_filter
 from app.services.edl import ASPECT_RATIO_DIMENSIONS, build_edl_v1, persist_edl_file
 from app.services.ffmpeg import get_ffmpeg_info
+from app.services.reframe.ffmpeg_crop import build_follow_subject_vf
+from app.services.reframe.track import load_track_file
 from app.services.system import get_system_capabilities
 
 
+def _resolve_follow_subject_track(clip: Clip, settings: Settings) -> dict | None:
+    """Load a ready subject track for export, or None to fall back to center crop."""
+    status = getattr(clip, "reframe_track_status", None)
+    if status is not None and status != "ready":
+        return None
+
+    base = settings.reframe_dir
+    path_candidates: list[Path] = []
+    track_path = getattr(clip, "reframe_track_path", None)
+    if track_path:
+        path_candidates.append(Path(track_path))
+    path_candidates.append(base / f"{clip.id}.json")
+
+    seen: set[str] = set()
+    for path in path_candidates:
+        key = str(path)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            path = ensure_within_directory(base, path)
+        except SecurityValidationError:
+            continue
+        if not path.is_file():
+            continue
+        try:
+            track = load_track_file(path)
+        except (OSError, ValueError):
+            continue
+        if track.get("points"):
+            return track
+    return None
+
+
 def _build_video_filter(
-    aspect_ratio: str, reframe_mode: str, caption_ass: Path | None = None
+    aspect_ratio: str,
+    reframe_mode: str,
+    caption_ass: Path | None = None,
+    *,
+    follow_track: dict | None = None,
+    reframe_dir: Path | None = None,
+    follow_clip_id: str | None = None,
 ) -> tuple[str, str]:
     """Return (flag, filter_spec) using safe validated dimensions."""
     w, h = ASPECT_RATIO_DIMENSIONS.get(aspect_ratio, (1080, 1920))
     captions = ffmpeg_subtitles_filter(caption_ass) if caption_ass else None
+    if reframe_mode == "follow_subject" and follow_track and follow_clip_id:
+        return build_follow_subject_vf(
+            track=follow_track,
+            aspect_ratio=aspect_ratio,
+            caption_ass=caption_ass,
+            reframe_dir=reframe_dir,
+            clip_id=follow_clip_id,
+        )
     if reframe_mode == "blur_pad":
         fc = (
             f"[0:v]split=2[bg][fg];"
@@ -66,8 +116,18 @@ def _build_ffmpeg_argv(
     encoder: str,
     has_audio: bool,
     caption_ass: Path | None = None,
+    follow_track: dict | None = None,
+    reframe_dir: Path | None = None,
+    follow_clip_id: str | None = None,
 ) -> list[str]:
-    flag, filter_spec = _build_video_filter(aspect_ratio, reframe_mode, caption_ass)
+    flag, filter_spec = _build_video_filter(
+        aspect_ratio,
+        reframe_mode,
+        caption_ass,
+        follow_track=follow_track,
+        reframe_dir=reframe_dir,
+        follow_clip_id=follow_clip_id,
+    )
     map_label = "[vcap]" if caption_ass and flag == "-filter_complex" else "[vout]"
     argv: list[str] = [
         ffmpeg_path,
@@ -313,6 +373,8 @@ class RenderQueueManager:
             encoder_requested = job.encoder_requested
             clip_id = clip.id
             clip_title = clip.title
+            follow_track = _resolve_follow_subject_track(clip, self._settings)
+            reframe_dir = self._settings.reframe_dir
 
         encoder_chain = self._resolve_encoder_chain(encoder_requested)
         log_lines: list[str] = []
@@ -336,6 +398,9 @@ class RenderQueueManager:
                 encoder=encoder,
                 has_audio=has_audio,
                 caption_ass=caption_ass,
+                follow_track=follow_track,
+                reframe_dir=reframe_dir,
+                follow_clip_id=clip_id,
             )
             log_lines.append(f"=== Attempt with encoder={encoder} ===")
             log_lines.append("CMD: " + " ".join(argv))
