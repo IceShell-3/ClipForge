@@ -106,10 +106,10 @@ test.beforeAll(async () => {
   );
 
   const frontendDir = path.join(REPO_ROOT, "frontend");
-  const viteBin = path.join(frontendDir, "node_modules", "vite", "bin", "vite.js");
+  const nextBin = path.join(frontendDir, "node_modules", "next", "dist", "bin", "next");
   frontendProc = spawn(
     process.execPath,
-    [viteBin, "--host", "127.0.0.1", "--port", String(UI_PORT)],
+    [nextBin, "dev", "-H", "127.0.0.1", "-p", String(UI_PORT)],
     {
       cwd: frontendDir,
       stdio: "pipe",
