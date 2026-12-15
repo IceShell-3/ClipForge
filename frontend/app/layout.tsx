@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
+import { WorkspaceProvider } from "@/components/WorkspaceProvider";
+import { WorkspaceShell } from "@/components/WorkspaceShell";
 
 export const metadata: Metadata = {
   title: "ClipForge AI",
@@ -9,7 +12,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Suspense fallback={<div className="min-h-screen bg-background" />}>
+          <WorkspaceProvider>
+            <WorkspaceShell>{children}</WorkspaceShell>
+          </WorkspaceProvider>
+        </Suspense>
+      </body>
     </html>
   );
 }
