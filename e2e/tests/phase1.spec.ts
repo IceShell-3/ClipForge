@@ -140,7 +140,7 @@ test("Phase 1 E2E: import video, create project, trim & export 9:16 vertical cli
   await expect(page.getByRole("heading", { name: "Studio Dashboard" })).toBeVisible();
 
   // Navigate to Media Library & import real local MP4
-  await page.getByRole("button", { name: /Media Library/i }).click();
+  await page.getByRole("link", { name: /Media Library/i }).click();
   await page.getByLabel("Local media file path").fill(sampleVideo);
   await page.getByRole("button", { name: "Import Path" }).click();
 
@@ -164,6 +164,6 @@ test("Phase 1 E2E: import video, create project, trim & export 9:16 vertical cli
   await expect(page.getByRole("link", { name: /Download MP4/i })).toBeVisible();
 
   // Verify real persisted telemetry on Dashboard
-  await page.getByRole("button", { name: /^Dashboard/i }).click();
+  await page.getByRole("link", { name: /^Dashboard/i }).click();
   await expect(page.getByText(/Exported 'E2E Vertical Hook' \(9:16\)/i)).toBeVisible();
 });

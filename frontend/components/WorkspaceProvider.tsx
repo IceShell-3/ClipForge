@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api, getApiBaseUrl } from "@/lib/api";
 import type {
   DashboardSummary,
@@ -46,6 +46,7 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 function WorkspaceProviderInner({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const [apiBaseUrl, setApiBaseUrl] = useState("");
@@ -95,7 +96,8 @@ function WorkspaceProviderInner({ children }: { children: ReactNode }) {
     const asset = searchParams.get("asset");
     if (project) setSelectedProjectId(project);
     if (asset) setAnalysisAssetId(asset);
-  }, [searchParams]);
+    else if (pathname === "/analysis") setAnalysisAssetId(null);
+  }, [searchParams, pathname]);
 
   const goStudio = useCallback(
     (projectId?: string) => {
