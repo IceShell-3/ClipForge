@@ -53,6 +53,8 @@ def ensure_runtime_schema(engine: Engine) -> None:
         "clips": {
             "caption_cues_json": "JSON",
             "caption_ass_path": "TEXT",
+            "reframe_track_path": "TEXT",
+            "reframe_track_status": "VARCHAR(16) NOT NULL DEFAULT 'none'",
         },
         "analysis_jobs": {
             "source_has_captions": "BOOLEAN NOT NULL DEFAULT 0",

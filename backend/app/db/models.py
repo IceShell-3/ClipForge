@@ -138,6 +138,10 @@ class Clip(Base):
     end_time: Mapped[float] = mapped_column(Float, nullable=False)
     aspect_ratio: Mapped[str] = mapped_column(String(16), nullable=False, default="9:16")
     reframe_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="center_crop")
+    reframe_track_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reframe_track_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="none", index=True
+    )
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="draft", index=True)
 
     # AI analysis fields (populated in Phase 2; null until real analysis runs)
