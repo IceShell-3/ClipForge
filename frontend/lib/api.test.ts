@@ -4,7 +4,6 @@ describe("getApiBaseUrl", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.unstubAllEnvs();
-    // @ts-expect-error test cleanup
     delete (globalThis as { window?: unknown }).window;
   });
 
