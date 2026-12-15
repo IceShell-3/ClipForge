@@ -210,9 +210,14 @@ def nudge_analysis(
 
 
 @router.post("/suggestions/{suggestion_id}/accept")
-def accept_analysis(suggestion_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+def accept_analysis(
+    suggestion_id: str, request: Request, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    reframe = getattr(request.app.state, "reframe_queue", None)
     try:
-        project, clip = accept_suggestion(db, suggestion_id, get_settings())
+        project, clip = accept_suggestion(
+            db, suggestion_id, get_settings(), reframe_queue=reframe
+        )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

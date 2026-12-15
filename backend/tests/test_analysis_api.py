@@ -2,6 +2,8 @@ import time
 from pathlib import Path
 
 from app.services.ffmpeg import get_ffmpeg_info, run_safe_subprocess
+from app.services.reframe.track import SAMPLE_FPS, write_track_file
+from app.services.system import load_editing_profiles
 
 
 def _sample_video(tmp_path: Path) -> Path:
@@ -170,6 +172,47 @@ def _analysis_fixture(client, tmp_path: Path, monkeypatch) -> str:
         },
     )
     return asset_id
+
+
+def test_accept_follow_subject_profile_enqueues(client, tmp_path: Path, monkeypatch):
+    def _build(*, clip, asset, settings, ffmpeg_path: str):
+        del asset, ffmpeg_path
+        points = [{"t": i / SAMPLE_FPS, "cx": 0.5, "cy": 0.5, "source": "face"} for i in range(4)]
+        path = settings.reframe_dir / f"{clip.id}.json"
+        write_track_file(
+            path,
+            clip_id=clip.id,
+            src_w=160,
+            src_h=90,
+            sample_fps=SAMPLE_FPS,
+            points=points,
+        )
+        return path, True
+
+    monkeypatch.setattr("app.services.reframe.queue.build_track_for_clip", _build)
+
+    def _profiles(settings):
+        return [
+            {**p, "default_reframe_mode": "follow_subject"} if p.get("id") == "gaming" else p
+            for p in load_editing_profiles(settings)
+        ]
+
+    monkeypatch.setattr("app.services.analysis.jobs.load_editing_profiles", _profiles)
+
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming"},
+    )
+    assert created.status_code == 200, created.text
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+
+    accepted = client.post(f"/api/analysis/suggestions/{job['suggestions'][0]['id']}/accept")
+    assert accepted.status_code == 200, accepted.text
+    clip = accepted.json()["clip"]
+    assert clip["reframe_mode"] == "follow_subject"
+    assert clip["reframe_track_status"] in ("queued", "running", "ready")
 
 
 def test_completed_job_records_signals_hook_source_when_ollama_down(client, tmp_path: Path, monkeypatch):

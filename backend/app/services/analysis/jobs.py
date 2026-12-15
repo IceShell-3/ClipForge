@@ -468,7 +468,13 @@ def nudge_suggestion(db: Session, suggestion_id: str, edge: str, settings: Setti
     return suggestion, None
 
 
-def accept_suggestion(db: Session, suggestion_id: str, settings: Settings) -> tuple[Project, Clip]:
+def accept_suggestion(
+    db: Session,
+    suggestion_id: str,
+    settings: Settings,
+    *,
+    reframe_queue: Any | None = None,
+) -> tuple[Project, Clip]:
     suggestion = db.get(AnalysisSuggestion, suggestion_id)
     if suggestion is None:
         raise LookupError("Suggestion not found")
@@ -534,4 +540,6 @@ def accept_suggestion(db: Session, suggestion_id: str, settings: Settings) -> tu
     db.commit()
     db.refresh(project)
     db.refresh(clip)
+    if reframe_queue is not None and clip.reframe_mode == "follow_subject":
+        reframe_queue.enqueue(db, clip.id)
     return project, clip

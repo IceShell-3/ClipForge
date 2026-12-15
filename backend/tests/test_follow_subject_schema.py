@@ -1,5 +1,4 @@
 from app.db.models import Clip
-from app.core.config import Settings
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from pathlib import Path
