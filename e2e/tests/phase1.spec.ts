@@ -7,7 +7,7 @@ import path from "node:path";
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const API_PORT = 8765;
-const UI_PORT = 5173;
+const UI_PORT = 3000;
 
 function waitForHttp(url: string, timeoutMs = 25000): Promise<void> {
   const deadline = Date.now() + timeoutMs;

@@ -12,7 +12,7 @@ if (-not (Test-Path $VenvPython)) {
 }
 
 if ($WebOnly) {
-    Write-Host "Starting FastAPI backend (http://127.0.0.1:8765) and Vite UI (http://127.0.0.1:5173)..." -ForegroundColor Cyan
+    Write-Host "Starting FastAPI backend (http://127.0.0.1:8765) and Next.js UI (http://127.0.0.1:3000)..." -ForegroundColor Cyan
     $apiProc = Start-Process -FilePath $VenvPython -ArgumentList "-m","uvicorn","app.main:app","--host","127.0.0.1","--port","8765" -WorkingDirectory $BackendDir -PassThru
     try {
         Push-Location (Join-Path $RepoRoot "frontend")
@@ -22,6 +22,8 @@ if ($WebOnly) {
         if ($apiProc -and -not $apiProc.HasExited) { Stop-Process -Id $apiProc.Id -Force }
     }
 } else {
+    Write-Host "NOTE: Electron desktop packaging still expects the old Vite build output and is stale this slice." -ForegroundColor Yellow
+    Write-Host "Prefer .\scripts\dev.ps1 -WebOnly for the Next.js web UI." -ForegroundColor Yellow
     Write-Host "Building frontend and launching ClipForge AI Electron Desktop App..." -ForegroundColor Cyan
     Push-Location (Join-Path $RepoRoot "frontend")
     npm run build

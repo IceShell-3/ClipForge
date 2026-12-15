@@ -1,6 +1,6 @@
 # ClipForge AI
 
-A local-first, modular AI video clipping studio for Windows built with Electron, React/Vite/Tailwind/shadcn, FastAPI, SQLAlchemy/SQLite, and FFmpeg (with NVIDIA/AMD/Intel GPU acceleration and CPU fallback).
+A local-first, modular AI video clipping studio for Windows built with **Next.js (App Router)** for the web UI, FastAPI, SQLAlchemy/SQLite, and FFmpeg (with NVIDIA/AMD/Intel GPU acceleration and CPU fallback). The Electron desktop path still exists but is temporarily stale until it is repackaged for Next.
 
 ## Key Principles
 
@@ -15,8 +15,12 @@ A local-first, modular AI video clipping studio for Windows built with Electron,
 # 1. Install backend, frontend, and desktop dependencies
 .\scripts\setup.ps1
 
-# 2. Launch ClipForge AI (Backend + Frontend + Electron Desktop)
-.\scripts\dev.ps1
+# 2. Launch backend + Next.js web UI (recommended)
+.\scripts\dev.ps1 -WebOnly
+# UI: http://127.0.0.1:3000  API: http://127.0.0.1:8765
+
+# Optional: Electron desktop (expects legacy Vite build — stale this slice)
+# .\scripts\dev.ps1
 
 # 3. Run all automated verification tests
 .\scripts\test.ps1
