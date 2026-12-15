@@ -16,7 +16,7 @@ ASPECT_RATIO_DIMENSIONS: dict[str, tuple[int, int]] = {
     "4:5": (1080, 1350),
 }
 
-VALID_REFRAME_MODES: set[str] = {"center_crop", "blur_pad"}
+VALID_REFRAME_MODES: set[str] = {"center_crop", "blur_pad", "follow_subject"}
 
 
 def build_edl_v1(

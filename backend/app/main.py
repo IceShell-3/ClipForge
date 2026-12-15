@@ -18,6 +18,7 @@ from app.db.base import Base, get_session_factory, init_engine
 import app.db.models  # noqa: F401
 from app.db.base import ensure_runtime_schema
 from app.services.analysis.jobs import AnalysisQueue
+from app.services.reframe.queue import ReframeQueue
 from app.services.render import RenderQueueManager
 
 
@@ -34,11 +35,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         queue.start()
         analysis = AnalysisQueue(get_session_factory(), cfg)
         analysis.start()
+        reframe = ReframeQueue(get_session_factory(), cfg)
+        reframe.start()
         app_instance.state.render_queue = queue
         app_instance.state.analysis_queue = analysis
+        app_instance.state.reframe_queue = reframe
         try:
             yield
         finally:
+            reframe.shutdown()
             analysis.shutdown()
             queue.shutdown()
 

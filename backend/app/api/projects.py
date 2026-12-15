@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import desc, select
@@ -21,8 +21,16 @@ from app.services.edl import (
     build_edl_v1,
     persist_edl_file,
 )
+from app.services.reframe.queue import ReframeQueue
 
 router = APIRouter(prefix="/api", tags=["projects"])
+
+
+def _reframe_queue(request: Request) -> ReframeQueue:
+    queue = getattr(request.app.state, "reframe_queue", None)
+    if queue is None:
+        raise HTTPException(status_code=503, detail="Reframe queue is not running")
+    return queue
 
 
 class ProjectCreateRequest(BaseModel):
@@ -79,6 +87,8 @@ class ClipResponse(BaseModel):
     duration_seconds: float
     aspect_ratio: str
     reframe_mode: str
+    reframe_track_status: str
+    reframe_track_path: str | None
     status: str
     ai_score: float | None
     selection_rationale: str | None
@@ -117,6 +127,8 @@ def serialize_clip(clip: Clip) -> ClipResponse:
         duration_seconds=round(clip.end_time - clip.start_time, 3),
         aspect_ratio=clip.aspect_ratio,
         reframe_mode=clip.reframe_mode,
+        reframe_track_status=clip.reframe_track_status,
+        reframe_track_path=clip.reframe_track_path,
         status=clip.status,
         ai_score=clip.ai_score,
         selection_rationale=clip.selection_rationale,
@@ -259,7 +271,10 @@ def list_project_clips(project_id: str, db: Session = Depends(get_db)) -> list[C
 
 @router.post("/projects/{project_id}/clips", response_model=ClipResponse, status_code=201)
 def create_clip(
-    project_id: str, payload: ClipCreateRequest, db: Session = Depends(get_db)
+    project_id: str,
+    payload: ClipCreateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
 ) -> ClipResponse:
     project = db.get(Project, project_id)
     if project is None:
@@ -305,17 +320,23 @@ def create_clip(
     )
     db.commit()
     db.refresh(clip)
+    if clip.reframe_mode == "follow_subject":
+        _reframe_queue(request).enqueue(db, clip.id)
     return serialize_clip(clip)
 
 
 @router.patch("/clips/{clip_id}", response_model=ClipResponse)
 def update_clip(
-    clip_id: str, payload: ClipUpdateRequest, db: Session = Depends(get_db)
+    clip_id: str,
+    payload: ClipUpdateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
 ) -> ClipResponse:
     clip = db.get(Clip, clip_id)
     if clip is None:
         raise HTTPException(status_code=404, detail="Clip not found")
     asset = db.get(MediaAsset, clip.source_asset_id)
+    prev_reframe_mode = clip.reframe_mode
 
     new_start = payload.start_time if payload.start_time is not None else clip.start_time
     new_end = payload.end_time if payload.end_time is not None else clip.end_time
@@ -325,25 +346,30 @@ def update_clip(
         raise HTTPException(status_code=400, detail="end_time exceeds video duration")
 
     changed_edl = False
+    changed_reframe_inputs = False
     if payload.title is not None:
         clip.title = payload.title.strip()
         changed_edl = True
     if payload.start_time is not None:
         clip.start_time = round(payload.start_time, 3)
         changed_edl = True
+        changed_reframe_inputs = True
     if payload.end_time is not None:
         clip.end_time = round(payload.end_time, 3)
         changed_edl = True
+        changed_reframe_inputs = True
     if payload.aspect_ratio is not None:
         if payload.aspect_ratio not in ASPECT_RATIO_DIMENSIONS:
             raise HTTPException(status_code=400, detail="Unsupported aspect_ratio")
         clip.aspect_ratio = payload.aspect_ratio
         changed_edl = True
+        changed_reframe_inputs = True
     if payload.reframe_mode is not None:
         if payload.reframe_mode not in VALID_REFRAME_MODES:
             raise HTTPException(status_code=400, detail="Unsupported reframe_mode")
         clip.reframe_mode = payload.reframe_mode
         changed_edl = True
+        changed_reframe_inputs = True
     if payload.status is not None:
         if payload.status not in {"draft", "rendered", "approved", "rejected"}:
             raise HTTPException(status_code=400, detail="Invalid clip status")
@@ -357,6 +383,16 @@ def update_clip(
 
     db.commit()
     db.refresh(clip)
+    reframe = _reframe_queue(request)
+    if clip.reframe_mode == "follow_subject":
+        if (
+            prev_reframe_mode != "follow_subject"
+            or changed_reframe_inputs
+            or payload.reframe_mode is not None
+        ):
+            reframe.enqueue(db, clip.id)
+    elif prev_reframe_mode == "follow_subject":
+        reframe.cancel_for_clip(db, clip.id)
     return serialize_clip(clip)
 
 
@@ -384,17 +420,28 @@ def download_clip_export(clip_id: str, db: Session = Depends(get_db)):
 
 
 @router.delete("/clips/{clip_id}")
-def delete_clip(clip_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+def delete_clip(
+    clip_id: str, request: Request, db: Session = Depends(get_db)
+) -> dict[str, Any]:
     clip = db.get(Clip, clip_id)
     if clip is None:
         raise HTTPException(status_code=404, detail="Clip not found")
+    track_path = clip.reframe_track_path
+    _reframe_queue(request).cancel_for_clip(db, clip_id)
     out_path = clip.output_path
     db.delete(clip)
     db.commit()
+    cfg = get_settings()
     if out_path:
         try:
-            safe = ensure_within_directory(get_settings().exports_dir, Path(out_path))
+            safe = ensure_within_directory(cfg.exports_dir, Path(out_path))
             safe.unlink(missing_ok=True)
+        except SecurityValidationError:
+            pass
+    if track_path:
+        try:
+            safe_track = ensure_within_directory(cfg.reframe_dir, Path(track_path))
+            safe_track.unlink(missing_ok=True)
         except SecurityValidationError:
             pass
     return {"deleted": True, "id": clip_id}
