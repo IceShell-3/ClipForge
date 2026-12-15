@@ -1,3 +1,5 @@
+"use client";
+
 import { useRef, useState } from "react";
 import { Film, FolderOpen, Search, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
