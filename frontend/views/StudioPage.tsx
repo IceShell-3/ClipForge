@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { CaptionOverlay } from "@/components/CaptionOverlay";
 import { api, resolveApiUrl } from "@/lib/api";
+import { subjectTrackStatusLine } from "@/lib/reframe";
 import { formatDuration, validateTrimRange } from "@/lib/utils";
 import type {
   Clip,
@@ -58,6 +59,7 @@ export function StudioPage({
   const [reframeMode, setReframeMode] = useState("center_crop");
   const [encoder, setEncoder] = useState("auto");
 
+  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [edlPreview, setEdlPreview] = useState<Clip | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -76,6 +78,30 @@ export function StudioPage({
       .then(setClips)
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load clips"));
   }, [activeProject?.id]);
+
+  const trackingActive = clips.some(
+    (c) => c.reframe_track_status === "queued" || c.reframe_track_status === "running"
+  );
+
+  useEffect(() => {
+    if (!activeProject || !trackingActive) return;
+    const timer = window.setInterval(() => {
+      api
+        .listProjectClips(activeProject.id)
+        .then(setClips)
+        .catch(() => undefined);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeProject?.id, trackingActive]);
+
+  useEffect(() => {
+    if (!selectedClipId && clips.length > 0) {
+      setSelectedClipId(clips[0].id);
+    }
+    if (selectedClipId && !clips.some((c) => c.id === selectedClipId)) {
+      setSelectedClipId(clips[0]?.id ?? null);
+    }
+  }, [clips, selectedClipId]);
 
   useEffect(() => {
     if (activeAsset?.duration_seconds) {
@@ -173,6 +199,17 @@ export function StudioPage({
       await onRefreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update status");
+    }
+  }
+
+  async function handleReframeModeChange(clip: Clip, reframe_mode: string) {
+    setError(null);
+    try {
+      const updated = await api.updateClip(clip.id, { reframe_mode });
+      setClips((prev) => prev.map((c) => (c.id === clip.id ? updated : c)));
+      await onRefreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update reframe mode");
     }
   }
 
@@ -400,6 +437,7 @@ export function StudioPage({
                       >
                         <option value="center_crop">Center Crop (Fill Frame)</option>
                         <option value="blur_pad">Background Blur Pad</option>
+                        <option value="follow_subject">Follow subject</option>
                       </select>
                     </div>
                     <div className="space-y-1">
@@ -456,12 +494,25 @@ export function StudioPage({
                     </p>
                   ) : (
                     <div className="divide-y divide-border/60">
-                      {clips.map((clip) => (
+                      {clips.map((clip) => {
+                        const isSelected = selectedClipId === clip.id;
+                        const trackStatusLine = isSelected
+                          ? subjectTrackStatusLine(clip.reframe_mode, clip.reframe_track_status)
+                          : null;
+                        return (
                         <div
                           key={clip.id}
-                          className="flex flex-wrap items-center justify-between gap-3 py-3"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedClipId(clip.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") setSelectedClipId(clip.id);
+                          }}
+                          className={`flex flex-wrap items-center justify-between gap-3 py-3 outline-none ${
+                            isSelected ? "rounded-md bg-primary/5 ring-1 ring-primary/30 px-2 -mx-2" : ""
+                          }`}
                         >
-                          <div>
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-medium">{clip.title}</span>
                               <Badge
@@ -484,8 +535,28 @@ export function StudioPage({
                               {formatDuration(clip.start_time)} → {formatDuration(clip.end_time)} (
                               {clip.duration_seconds.toFixed(1)}s) · EDL v{clip.edl_version}
                             </p>
+                            {isSelected && (
+                              <div
+                                className="mt-2 flex flex-wrap items-center gap-2"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <select
+                                  aria-label="Clip reframing mode"
+                                  className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-xs"
+                                  value={clip.reframe_mode}
+                                  onChange={(e) => handleReframeModeChange(clip, e.target.value)}
+                                >
+                                  <option value="center_crop">Center Crop (Fill Frame)</option>
+                                  <option value="blur_pad">Background Blur Pad</option>
+                                  <option value="follow_subject">Follow subject</option>
+                                </select>
+                                {trackStatusLine && (
+                                  <span className="text-xs text-muted-foreground">{trackStatusLine}</span>
+                                )}
+                              </div>
+                            )}
                           </div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                             <Button
                               size="sm"
                               variant="outline"
@@ -527,7 +598,8 @@ export function StudioPage({
                             </Button>
                           </div>
                         </div>
-                      ))}
+                      );
+                      })}
                     </div>
                   )}
                 </CardContent>

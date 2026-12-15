@@ -158,6 +158,8 @@ export interface Clip {
   duration_seconds: number;
   aspect_ratio: string;
   reframe_mode: string;
+  reframe_track_status?: string;
+  reframe_track_path?: string | null;
   status: string;
   ai_score: number | null;
   selection_rationale: string | null;
