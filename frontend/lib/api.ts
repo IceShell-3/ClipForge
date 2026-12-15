@@ -11,6 +11,10 @@ import type {
 
 let cachedBaseUrl: string | null = null;
 
+export function resetApiBaseUrlCache(): void {
+  cachedBaseUrl = null;
+}
+
 export async function getApiBaseUrl(): Promise<string> {
   if (cachedBaseUrl !== null) return cachedBaseUrl;
   if (typeof window !== "undefined" && window.clipforge?.getBackendUrl) {
@@ -18,20 +22,16 @@ export async function getApiBaseUrl(): Promise<string> {
       cachedBaseUrl = (await window.clipforge.getBackendUrl()).replace(/\/$/, "");
       return cachedBaseUrl;
     } catch {
-      cachedBaseUrl = "";
+      cachedBaseUrl = "http://127.0.0.1:8765";
       return cachedBaseUrl;
     }
   }
-  const envBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
-  if (envBase) {
+  const envBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (envBase && envBase.trim()) {
     cachedBaseUrl = envBase.replace(/\/$/, "");
     return cachedBaseUrl;
   }
-  if (typeof window !== "undefined" && window.location?.protocol === "file:") {
-    cachedBaseUrl = "http://127.0.0.1:8765";
-    return cachedBaseUrl;
-  }
-  cachedBaseUrl = "";
+  cachedBaseUrl = "http://127.0.0.1:8765";
   return cachedBaseUrl;
 }
 

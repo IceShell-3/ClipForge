@@ -1,25 +1,16 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import { formatBytes, formatDuration, validateTrimRange } from "@/lib/utils";
-import App from "@/App";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import HomePage from "@/app/page";
+import { WorkspaceProvider } from "@/components/WorkspaceProvider";
+import { WorkspaceShell } from "@/components/WorkspaceShell";
 
-describe("Utility validators & formatters", () => {
-  it("formats bytes and durations accurately", () => {
-    expect(formatBytes(0)).toBe("0 B");
-    expect(formatBytes(1024 * 1024)).toBe("1.0 MB");
-    expect(formatDuration(65.4)).toBe("01:05.4");
-    expect(formatDuration(null)).toBe("--:--");
-  });
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
-  it("validates clip trim bounds safely", () => {
-    expect(validateTrimRange(1, 5, 10)).toBeNull();
-    expect(validateTrimRange(-1, 5, 10)).toMatch(/negative/i);
-    expect(validateTrimRange(5, 5, 10)).toMatch(/greater than/i);
-    expect(validateTrimRange(1, 20, 10)).toMatch(/exceeds/i);
-  });
-});
-
-describe("App Dashboard rendering real API state", () => {
+describe("Home route dashboard smoke", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
@@ -96,7 +87,13 @@ describe("App Dashboard rendering real API state", () => {
   });
 
   it("displays real persisted stats and hardware acceleration badge", async () => {
-    render(<App />);
+    render(
+      <WorkspaceProvider>
+        <WorkspaceShell>
+          <HomePage />
+        </WorkspaceShell>
+      </WorkspaceProvider>
+    );
     await waitFor(() => {
       expect(screen.getByText("NVENC Ready")).toBeInTheDocument();
       expect(screen.getByText("Exported 'Hook Segment' (9:16) using h264_nvenc")).toBeInTheDocument();

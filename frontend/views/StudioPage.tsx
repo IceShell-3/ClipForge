@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
 import { Check, Code2, Play, Plus, Scissors, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AnalysisPage } from "@/pages/AnalysisPage";
+import { AnalysisPage } from "@/views/AnalysisPage";
 import { api } from "@/lib/api";
 import type { AnalysisJob, MediaAsset } from "@/lib/types";
 

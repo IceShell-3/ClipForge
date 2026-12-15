@@ -7,7 +7,7 @@ import path from "node:path";
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const API_PORT = 8765;
-const UI_PORT = 5173;
+const UI_PORT = 3000;
 
 function waitForHttp(url: string, timeoutMs = 25000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
@@ -106,10 +106,10 @@ test.beforeAll(async () => {
   );
 
   const frontendDir = path.join(REPO_ROOT, "frontend");
-  const viteBin = path.join(frontendDir, "node_modules", "vite", "bin", "vite.js");
+  const nextBin = path.join(frontendDir, "node_modules", "next", "dist", "bin", "next");
   frontendProc = spawn(
     process.execPath,
-    [viteBin, "--host", "127.0.0.1", "--port", String(UI_PORT)],
+    [nextBin, "dev", "-H", "127.0.0.1", "-p", String(UI_PORT)],
     {
       cwd: frontendDir,
       stdio: "pipe",
@@ -140,7 +140,7 @@ test("Phase 1 E2E: import video, create project, trim & export 9:16 vertical cli
   await expect(page.getByRole("heading", { name: "Studio Dashboard" })).toBeVisible();
 
   // Navigate to Media Library & import real local MP4
-  await page.getByRole("button", { name: /Media Library/i }).click();
+  await page.getByRole("link", { name: /Media Library/i }).click();
   await page.getByLabel("Local media file path").fill(sampleVideo);
   await page.getByRole("button", { name: "Import Path" }).click();
 
@@ -164,6 +164,6 @@ test("Phase 1 E2E: import video, create project, trim & export 9:16 vertical cli
   await expect(page.getByRole("link", { name: /Download MP4/i })).toBeVisible();
 
   // Verify real persisted telemetry on Dashboard
-  await page.getByRole("button", { name: /^Dashboard/i }).click();
+  await page.getByRole("link", { name: /^Dashboard/i }).click();
   await expect(page.getByText(/Exported 'E2E Vertical Hook' \(9:16\)/i)).toBeVisible();
 });
