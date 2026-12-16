@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import threading
 import time
@@ -20,6 +21,11 @@ from app.services.edl import ASPECT_RATIO_DIMENSIONS, build_edl_v1, persist_edl_
 from app.services.ffmpeg import get_ffmpeg_info
 from app.services.reframe.ffmpeg_crop import build_follow_subject_vf
 from app.services.reframe.track import load_track_file
+from app.services.remotion_captions import (
+    remotion_render_argv,
+    run_remotion_render,
+    write_remotion_props,
+)
 from app.services.system import get_system_capabilities
 
 
@@ -366,6 +372,10 @@ class RenderQueueManager:
             caption_ass = Path(clip.caption_ass_path) if clip.caption_ass_path else None
             if caption_ass is not None and not caption_ass.is_file():
                 caption_ass = None
+            caption_cues_json = clip.caption_cues_json
+            has_generated_cues = bool(
+                caption_cues_json and caption_cues_json.get("generated") is True
+            )
             start_time = clip.start_time
             duration = max(0.1, clip.end_time - clip.start_time)
             aspect_ratio = clip.aspect_ratio
@@ -397,7 +407,7 @@ class RenderQueueManager:
                 reframe_mode=reframe_mode,
                 encoder=encoder,
                 has_audio=has_audio,
-                caption_ass=caption_ass,
+                caption_ass=None if has_generated_cues else caption_ass,
                 follow_track=follow_track,
                 reframe_dir=reframe_dir,
                 follow_clip_id=clip_id,
@@ -470,6 +480,86 @@ class RenderQueueManager:
             if stderr_buf:
                 last_error += f": {stderr_buf[-1]}"
             log_lines.append(f"FAILED: {last_error}")
+
+        if success:
+            caption_token = "captions=none"
+            if has_generated_cues and caption_cues_json is not None:
+                repo_root = Path(__file__).resolve().parents[3]
+                frontend_dir = repo_root / "frontend"
+                props_path = write_remotion_props(
+                    captions_dir=self._settings.captions_dir,
+                    job_id=job_id,
+                    cues=caption_cues_json,
+                    clip_src=out_path,
+                    duration_seconds=duration,
+                )
+                remotion_out = ensure_within_directory(
+                    self._settings.exports_dir,
+                    out_path.with_name(f"{out_path.stem}.remotion.mp4"),
+                )
+                remotion_argv = remotion_render_argv(
+                    props_path=props_path,
+                    output_path=remotion_out,
+                )
+                log_lines.append("CMD: " + " ".join(remotion_argv))
+                if run_remotion_render(
+                    frontend_dir=frontend_dir,
+                    props_path=props_path,
+                    output_path=remotion_out,
+                ):
+                    out_path.unlink(missing_ok=True)
+                    shutil.move(str(remotion_out), str(out_path))
+                    caption_token = "captions=remotion"
+                elif caption_ass is not None:
+                    ass_out = ensure_within_directory(
+                        self._settings.exports_dir,
+                        out_path.with_name(f"{out_path.stem}.assburn.mp4"),
+                    )
+                    ass_argv = _build_ffmpeg_argv(
+                        ffmpeg_path=ffmpeg_info.path,
+                        source_path=source_path,
+                        output_path=ass_out,
+                        start_time=start_time,
+                        duration=duration,
+                        aspect_ratio=aspect_ratio,
+                        reframe_mode=reframe_mode,
+                        encoder=used_encoder or "libx264",
+                        has_audio=has_audio,
+                        caption_ass=caption_ass,
+                        follow_track=follow_track,
+                        reframe_dir=reframe_dir,
+                        follow_clip_id=clip_id,
+                    )
+                    log_lines.append("=== ASS caption fallback ===")
+                    log_lines.append("CMD: " + " ".join(ass_argv))
+                    ass_completed = subprocess.run(
+                        ass_argv,
+                        shell=False,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        check=False,
+                    )
+                    if ass_completed.stderr:
+                        log_lines.extend(ass_completed.stderr.splitlines()[-80:])
+                    if (
+                        ass_completed.returncode == 0
+                        and ass_out.is_file()
+                        and ass_out.stat().st_size > 0
+                    ):
+                        out_path.unlink(missing_ok=True)
+                        shutil.move(str(ass_out), str(out_path))
+                        caption_token = "captions=ass"
+                    else:
+                        ass_out.unlink(missing_ok=True)
+                        caption_token = "captions=none"
+                else:
+                    caption_token = "captions=none"
+            else:
+                caption_token = "captions=ass" if caption_ass else "captions=none"
+            log_lines.append(caption_token)
+            log_path.write_text("\n".join(log_lines) + "\n", encoding="utf-8")
 
         with self._session_factory() as db:
             job = db.get(RenderJob, job_id)
