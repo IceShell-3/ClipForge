@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.db.base import get_db
 from app.db.models import AnalysisJob, AnalysisSuggestion, MediaAsset
 from app.services.analysis.captions import build_tiktok_captions
+from app.services.analysis import gemini_hook
 from app.services.analysis.jobs import AnalysisQueue, accept_suggestion, nudge_suggestion
 
 router = APIRouter(prefix="/api/analysis", tags=["analysis"])
@@ -57,6 +58,7 @@ class AnalysisJobResponse(BaseModel):
     duration_seconds: float | None
     hook_source: str
     ollama_model: str | None
+    gemini_allowed: bool
     prompt: str | None
     match_source: str
     created_at: datetime
@@ -96,6 +98,7 @@ def serialize_job(db: Session, job: AnalysisJob) -> AnalysisJobResponse:
         duration_seconds=job.duration_seconds,
         hook_source=job.hook_source,
         ollama_model=job.ollama_model,
+        gemini_allowed=gemini_hook.gemini_allowed(get_settings()),
         prompt=job.prompt,
         match_source=job.match_source,
         created_at=job.created_at,

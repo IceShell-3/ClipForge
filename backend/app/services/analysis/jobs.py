@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import Settings
 from app.core.security import ensure_within_directory
 from app.db.models import AnalysisJob, AnalysisSuggestion, Clip, MediaAsset, Project
-from app.services.analysis import ollama_hook
+from app.services.analysis import gemini_hook, ollama_hook
 from app.services.analysis.candidates import (
     _energy_windows,
     build_suggestions,
@@ -245,7 +245,10 @@ class AnalysisQueue:
             top_keys = cull_overlapping_windows([key for key, _ in pre_scored], limit=12)
 
             pulls: dict[tuple[float, float], float] = {}
-            if ollama_hook.ollama_reachable(self._settings):
+            pull_from_gemini = False
+            gemini_on = gemini_hook.gemini_allowed(self._settings)
+            ollama_on = ollama_hook.ollama_reachable(self._settings)
+            if gemini_on or ollama_on:
                 with self._session_factory() as db:
                     job = db.get(AnalysisJob, job_id)
                     if job is None or job.status == "cancelled":
@@ -260,13 +263,27 @@ class AnalysisQueue:
                             return
                     opening_mean = mean_rms(energy, start, start + HOOK_SECONDS) or 0.0
                     body_mean = mean_rms(energy, start + HOOK_SECONDS, end) or 0.0
-                    pull = ollama_hook.score_opening_pull(
-                        settings=self._settings,
-                        words_text=_excerpt(words, start, end),
-                        duration=end - start,
-                        opening_mean=opening_mean,
-                        body_mean=body_mean,
-                    )
+                    words_text = _excerpt(words, start, end)
+                    duration_s = end - start
+                    pull = None
+                    if gemini_on:
+                        pull = gemini_hook.score_opening_pull(
+                            settings=self._settings,
+                            words_text=words_text,
+                            duration=duration_s,
+                            opening_mean=opening_mean,
+                            body_mean=body_mean,
+                        )
+                        if pull is not None:
+                            pull_from_gemini = True
+                    if pull is None and ollama_on:
+                        pull = ollama_hook.score_opening_pull(
+                            settings=self._settings,
+                            words_text=words_text,
+                            duration=duration_s,
+                            opening_mean=opening_mean,
+                            body_mean=body_mean,
+                        )
                     if pull is not None:
                         pulls[(start, end)] = pull
 
@@ -278,8 +295,11 @@ class AnalysisQueue:
                 matches = {}
                 match_tokens = {}
                 semantics = {}
+                gemini_on = gemini_hook.gemini_allowed(self._settings)
+                ollama_on = ollama_hook.ollama_reachable(self._settings)
+                match_from_gemini = False
                 saw_semantic = False
-                if ollama_hook.ollama_reachable(self._settings):
+                if gemini_on or ollama_on:
                     with self._session_factory() as db:
                         job = db.get(AnalysisJob, job_id)
                         if job is None or job.status == "cancelled":
@@ -294,13 +314,26 @@ class AnalysisQueue:
                                 return
                         key = (round(start, 3), round(end, 3))
                         keyword_score = keyword_match(prompt=prompt, words=words, start=start, end=end)
-                        semantic = ollama_hook.score_prompt_match(
-                            settings=self._settings,
-                            prompt=prompt,
-                            excerpt=_excerpt(words, start, end),
-                            start=start,
-                            end=end,
-                        )
+                        excerpt = _excerpt(words, start, end)
+                        semantic = None
+                        if gemini_on:
+                            semantic = gemini_hook.score_prompt_match(
+                                settings=self._settings,
+                                prompt=prompt,
+                                excerpt=excerpt,
+                                start=start,
+                                end=end,
+                            )
+                            if semantic is not None:
+                                match_from_gemini = True
+                        if semantic is None and ollama_on:
+                            semantic = ollama_hook.score_prompt_match(
+                                settings=self._settings,
+                                prompt=prompt,
+                                excerpt=excerpt,
+                                start=start,
+                                end=end,
+                            )
                         if semantic is not None:
                             saw_semantic = True
                         semantics[key] = semantic
@@ -317,7 +350,12 @@ class AnalysisQueue:
                         token = match_token_for_window(prompt=prompt, words=words, start=start, end=end)
                         if token:
                             match_tokens[key] = token
-                match_source = "ollama" if saw_semantic else "keywords"
+                if match_from_gemini:
+                    match_source = "gemini"
+                elif saw_semantic:
+                    match_source = "ollama"
+                else:
+                    match_source = "keywords"
 
             suggestions = build_suggestions(
                 words=words,
@@ -333,8 +371,13 @@ class AnalysisQueue:
                 match_tokens=match_tokens,
                 semantics=semantics,
             )
-            hook_source = "ollama" if pulls else "signals"
-            ollama_model = self._settings.ollama_model if pulls else None
+            if pull_from_gemini:
+                hook_source = "gemini"
+            elif pulls:
+                hook_source = "ollama"
+            else:
+                hook_source = "signals"
+            ollama_model = self._settings.ollama_model if hook_source == "ollama" else None
             with self._session_factory() as db:
                 job = db.get(AnalysisJob, job_id)
                 if job is None or job.status == "cancelled":

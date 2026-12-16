@@ -217,6 +217,7 @@ def test_accept_follow_subject_profile_enqueues(client, tmp_path: Path, monkeypa
 
 def test_completed_job_records_signals_hook_source_when_ollama_down(client, tmp_path: Path, monkeypatch):
     asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.gemini_hook.gemini_allowed", lambda settings: False)
     monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: False)
 
     created = client.post(
@@ -234,6 +235,7 @@ def test_completed_job_records_ollama_when_pulls_return(client, tmp_path: Path, 
     from app.core.config import get_settings
 
     asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.gemini_hook.gemini_allowed", lambda settings: False)
     monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: True)
     monkeypatch.setattr(
         "app.services.analysis.ollama_hook.score_opening_pull",
@@ -251,6 +253,59 @@ def test_completed_job_records_ollama_when_pulls_return(client, tmp_path: Path, 
     assert job["ollama_model"] == get_settings().ollama_model
     assert job["suggestions"]
     assert job["suggestions"][0]["components"].get("pull") == 0.9
+
+
+def test_gemini_pull_sets_hook_source(client, tmp_path: Path, monkeypatch):
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.gemini_hook.gemini_allowed", lambda settings: True)
+    monkeypatch.setattr("app.services.analysis.gemini_hook.score_opening_pull", lambda **kwargs: 0.77)
+    monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: True)
+    monkeypatch.setattr(
+        "app.services.analysis.ollama_hook.score_opening_pull",
+        lambda **kwargs: (_ for _ in ()).throw(AssertionError("ollama used")),
+    )
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming"},
+    )
+    assert created.status_code == 200, created.text
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+    assert job["hook_source"] == "gemini"
+    assert job["suggestions"][0]["components"].get("pull") == 0.77
+
+
+def test_gemini_miss_falls_back_to_ollama(client, tmp_path: Path, monkeypatch):
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.gemini_hook.gemini_allowed", lambda settings: True)
+    monkeypatch.setattr("app.services.analysis.gemini_hook.score_opening_pull", lambda **kwargs: None)
+    monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: True)
+    monkeypatch.setattr("app.services.analysis.ollama_hook.score_opening_pull", lambda **kwargs: 0.4)
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming"},
+    )
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+    assert job["hook_source"] == "ollama"
+    assert job["suggestions"][0]["components"].get("pull") == 0.4
+
+
+def test_prompt_match_records_gemini(client, tmp_path: Path, monkeypatch):
+    asset_id = _analysis_fixture(client, tmp_path, monkeypatch)
+    monkeypatch.setattr("app.services.analysis.gemini_hook.gemini_allowed", lambda settings: True)
+    monkeypatch.setattr("app.services.analysis.gemini_hook.score_prompt_match", lambda **kwargs: 0.66)
+    monkeypatch.setattr("app.services.analysis.ollama_hook.ollama_reachable", lambda settings: False)
+
+    created = client.post(
+        "/api/analysis",
+        json={"media_asset_id": asset_id, "editing_profile": "gaming", "prompt": "dunks"},
+    )
+    job = _poll_analysis_job(client, created.json()["id"])
+    assert job["status"] == "completed", job
+    assert job["match_source"] == "gemini"
 
 
 def test_nudge_clears_pull_and_skips_ollama(client, tmp_path: Path, monkeypatch):
