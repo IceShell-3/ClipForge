@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     ollama_model: str = Field(default="llama3.2")
     ollama_hook_timeout_ms: int = Field(default=5000, ge=500, le=60000)
 
+    gemini_api_key: str = Field(default="")
+    gemini_model: str = Field(default="gemini-2.5-flash")
+
     @property
     def data_path(self) -> Path:
         p = Path(self.data_dir)
