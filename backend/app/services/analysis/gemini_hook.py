@@ -59,7 +59,7 @@ def _generate(settings: Settings, prompt: str) -> float | None:
     try:
         response = httpx.post(
             url,
-            headers={"x-goog-api-key": settings.gemini_api_key},
+            headers={"x-goog-api-key": settings.gemini_api_key.strip()},
             json={
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0},

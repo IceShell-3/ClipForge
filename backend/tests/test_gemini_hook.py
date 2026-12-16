@@ -51,7 +51,7 @@ def test_score_opening_pull_posts_key_in_header_not_url(monkeypatch):
     monkeypatch.setattr(gemini_hook.httpx, "post", fake_post)
     settings = Settings(
         external_ai_consent=True,
-        gemini_api_key="secret-key",
+        gemini_api_key="  secret-key  ",
         gemini_model="gemini-2.5-flash",
         ollama_hook_timeout_ms=5000,
     )
