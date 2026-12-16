@@ -159,6 +159,16 @@ export function RenderQueuePage({ jobs, apiBaseUrl, onRefresh }: RenderQueuePage
                   </div>
                 </div>
 
+                {job.has_output && job.download_url && (
+                  <video
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="max-h-80 w-full rounded-md bg-black"
+                    src={resolveApiUrl(job.download_url, apiBaseUrl)}
+                  />
+                )}
+
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs text-muted-foreground">
                     <span>Progress</span>

@@ -28,16 +28,6 @@ export function DashboardPage({
     { label: "Approved Clips", value: m ? String(m.approved_clips) : "—" },
     { label: "Rejected Clips", value: m ? String(m.rejected_clips) : "—" },
     { label: "Processing Jobs", value: m ? String(m.processing_jobs) : "—" },
-    { label: "Active Campaigns", value: m ? String(m.active_campaigns) : "—" },
-    { label: "Total Views", value: m ? String(m.total_views) : "—" },
-    {
-      label: "Estimated Earnings",
-      value: m ? `$${m.estimated_earnings_usd.toFixed(2)}` : "—",
-    },
-    {
-      label: "Confirmed Earnings",
-      value: m ? `$${m.confirmed_earnings_usd.toFixed(2)}` : "—",
-    },
   ];
 
   return (

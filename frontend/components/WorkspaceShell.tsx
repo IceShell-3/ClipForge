@@ -3,27 +3,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  BarChart3,
-  Cpu,
-  Film,
-  LayoutDashboard,
-  ListVideo,
-  Scissors,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { Cpu, Film, LayoutDashboard, ListVideo, Scissors, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 
-type NavTab =
-  | "dashboard"
-  | "media"
-  | "studio"
-  | "queue"
-  | "analysis"
-  | "campaigns"
-  | "analytics";
+type NavTab = "dashboard" | "media" | "studio" | "queue" | "analysis";
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -47,8 +31,6 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         : String(renders.length),
     },
     { id: "analysis", label: "AI Analysis", icon: Sparkles },
-    { id: "campaigns", label: "Campaigns", icon: ShieldCheck, badge: "Ph 4" },
-    { id: "analytics", label: "Analytics & Earnings", icon: BarChart3, badge: "Ph 5" },
   ];
 
   return (

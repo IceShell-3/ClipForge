@@ -26,10 +26,6 @@ vi.mock("@/lib/api", () => ({
         rejected_clips: 0,
         processing_jobs: 0,
         completed_renders: 0,
-        active_campaigns: 0,
-        total_views: 0,
-        estimated_earnings_usd: 0,
-        confirmed_earnings_usd: 0,
       },
       storage: {
         data_dir: "C:/data",
@@ -70,5 +66,7 @@ describe("WorkspaceShell", () => {
     expect(screen.getByRole("link", { name: /project studio/i })).toHaveAttribute("href", "/studio");
     expect(screen.getByRole("link", { name: /render queue/i })).toHaveAttribute("href", "/queue");
     expect(screen.getByRole("link", { name: /ai analysis/i })).toHaveAttribute("href", "/analysis");
+    expect(screen.queryByRole("link", { name: /campaigns/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /analytics/i })).not.toBeInTheDocument();
   });
 });

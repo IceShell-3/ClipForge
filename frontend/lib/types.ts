@@ -204,10 +204,6 @@ export interface DashboardSummary {
     rejected_clips: number;
     processing_jobs: number;
     completed_renders: number;
-    active_campaigns: number;
-    total_views: number;
-    estimated_earnings_usd: number;
-    confirmed_earnings_usd: number;
   };
   storage: {
     data_dir: string;

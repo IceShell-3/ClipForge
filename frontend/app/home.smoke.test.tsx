@@ -54,10 +54,6 @@ describe("Home route dashboard smoke", () => {
                 rejected_clips: 0,
                 processing_jobs: 0,
                 completed_renders: 2,
-                active_campaigns: 0,
-                total_views: 0,
-                estimated_earnings_usd: 0,
-                confirmed_earnings_usd: 0,
               },
               storage: {
                 data_dir: "C:\\Users\\jubra\\Projects\\clipforge\\data",
@@ -99,6 +95,11 @@ describe("Home route dashboard smoke", () => {
       expect(screen.getByText("Exported 'Hook Segment' (9:16) using h264_nvenc")).toBeInTheDocument();
     });
     expect(screen.getByText("Studio Dashboard")).toBeInTheDocument();
-    expect(screen.getAllByText("$0.00").length).toBe(2);
+    expect(screen.queryByText("Estimated Earnings")).not.toBeInTheDocument();
+    expect(screen.queryByText("Confirmed Earnings")).not.toBeInTheDocument();
+    expect(screen.queryByText("Total Views")).not.toBeInTheDocument();
+    expect(screen.queryByText("Active Campaigns")).not.toBeInTheDocument();
+    expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
+    expect(screen.getByText("Total Projects")).toBeInTheDocument();
   });
 });
