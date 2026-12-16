@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { CaptionOverlay } from "@/components/CaptionOverlay";
+import { RemotionCaptionLayer } from "@/components/RemotionCaptionLayer";
 import { api, resolveApiUrl } from "@/lib/api";
 import { subjectTrackStatusLine } from "@/lib/reframe";
 import { formatDuration, validateTrimRange } from "@/lib/utils";
@@ -232,6 +232,11 @@ export function StudioPage({
     else setEndTime(formatted);
   }
 
+  const matchedClip = clips.find(
+    (clip) =>
+      clip.caption_cues?.generated && playhead >= clip.start_time && playhead <= clip.end_time
+  );
+
   return (
     <div className="space-y-6">
       <div>
@@ -351,16 +356,10 @@ export function StudioPage({
                       src={resolveApiUrl(activeAsset.stream_url, apiBaseUrl)}
                       onTimeUpdate={(event) => setPlayhead(event.currentTarget.currentTime)}
                     />
-                    <CaptionOverlay
-                      cues={
-                        clips.find(
-                          (clip) =>
-                            clip.caption_cues?.generated &&
-                            playhead >= clip.start_time &&
-                            playhead <= clip.end_time
-                        )?.caption_cues
-                      }
-                      currentTime={playhead}
+                    <RemotionCaptionLayer
+                      cues={matchedClip?.caption_cues ?? null}
+                      currentTime={matchedClip ? Math.max(0, playhead - matchedClip.start_time) : 0}
+                      durationSeconds={matchedClip ? Math.max(0.1, matchedClip.end_time - matchedClip.start_time) : 1}
                     />
                   </div>
 

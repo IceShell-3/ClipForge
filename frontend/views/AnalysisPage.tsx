@@ -5,7 +5,7 @@ import { Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { CaptionOverlay } from "@/components/CaptionOverlay";
+import { RemotionCaptionLayer } from "@/components/RemotionCaptionLayer";
 import { api, resolveApiUrl } from "@/lib/api";
 import { formatDuration } from "@/lib/utils";
 import type { AnalysisJob, AnalysisSuggestion, EditingProfile, MediaAsset, Project } from "@/lib/types";
@@ -325,9 +325,10 @@ export function AnalysisPage({
                   Import a video to find clips.
                 </div>
               )}
-              <CaptionOverlay
+              <RemotionCaptionLayer
                 cues={selected ? { generated: true, lines: selected.caption_lines ?? [] } : null}
-                currentTime={playhead}
+                currentTime={selected ? Math.max(0, playhead - selected.start_time) : 0}
+                durationSeconds={selected ? Math.max(0.1, selected.end_time - selected.start_time) : 1}
               />
             </div>
             {selected && (
