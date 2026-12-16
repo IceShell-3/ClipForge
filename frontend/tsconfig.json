@@ -15,7 +15,10 @@
     "incremental": true,
     "plugins": [{ "name": "next" }],
     "baseUrl": ".",
-    "paths": { "@/*": ["./*"] },
+    "paths": {
+      "@/*": ["./*"],
+      "remotion": ["./node_modules/remotion"]
+    },
     "types": ["vitest/globals", "@testing-library/jest-dom"],
     "noUnusedLocals": false,
     "noUnusedParameters": false
