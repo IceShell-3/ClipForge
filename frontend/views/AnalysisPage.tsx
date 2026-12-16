@@ -38,6 +38,8 @@ export function AnalysisPage({
   const [sourceHasCaptions, setSourceHasCaptions] = useState(false);
   const [sessionSignalsJobId, setSessionSignalsJobId] = useState<string | null>(null);
   const [sessionKeywordsJobId, setSessionKeywordsJobId] = useState<string | null>(null);
+  const [sessionGeminiHookJobId, setSessionGeminiHookJobId] = useState<string | null>(null);
+  const [sessionGeminiMatchJobId, setSessionGeminiMatchJobId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -65,6 +67,8 @@ export function AnalysisPage({
     if (!assetId) return;
     setSessionSignalsJobId(null);
     setSessionKeywordsJobId(null);
+    setSessionGeminiHookJobId(null);
+    setSessionGeminiMatchJobId(null);
     let cancelled = false;
     api
       .latestAnalysis(assetId)
@@ -92,6 +96,12 @@ export function AnalysisPage({
           }
           if (next.status === "completed" && next.match_source === "keywords") {
             setSessionKeywordsJobId(next.id);
+          }
+          if (next.status === "completed" && next.hook_source === "gemini") {
+            setSessionGeminiHookJobId(next.id);
+          }
+          if (next.status === "completed" && next.match_source === "gemini") {
+            setSessionGeminiMatchJobId(next.id);
           }
         })
         .catch((err: unknown) => setNotice(err instanceof Error ? err.message : "Could not refresh analysis"));
@@ -123,6 +133,16 @@ export function AnalysisPage({
         setSessionKeywordsJobId(started.id);
       } else {
         setSessionKeywordsJobId(null);
+      }
+      if (started.status === "completed" && started.hook_source === "gemini") {
+        setSessionGeminiHookJobId(started.id);
+      } else {
+        setSessionGeminiHookJobId(null);
+      }
+      if (started.status === "completed" && started.match_source === "gemini") {
+        setSessionGeminiMatchJobId(started.id);
+      } else {
+        setSessionGeminiMatchJobId(null);
       }
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Could not start analysis");
@@ -236,10 +256,14 @@ export function AnalysisPage({
             <p className="mt-2 text-indigo-300">Transcribing on CPU.</p>
           )}
           {job?.stage === "opening_pull" && (
-            <p className="mt-2 text-indigo-300">Scoring opening pull with Ollama.</p>
+            <p className="mt-2 text-indigo-300">
+              {job.gemini_allowed ? "Scoring opening pull with Gemini." : "Scoring opening pull with Ollama."}
+            </p>
           )}
           {job?.stage === "prompt_match" && (
-            <p className="mt-2 text-indigo-300">Matching prompt with Ollama.</p>
+            <p className="mt-2 text-indigo-300">
+              {job.gemini_allowed ? "Matching prompt with Gemini." : "Matching prompt with Ollama."}
+            </p>
           )}
         </div>
       )}
@@ -265,6 +289,12 @@ export function AnalysisPage({
         job.suggestions.length > 0 && (
           <p className="text-sm text-muted-foreground">Prompt matched with keywords.</p>
         )}
+      {job?.status === "completed" && job.hook_source === "gemini" && job.id === sessionGeminiHookJobId && (
+        <p className="text-sm text-muted-foreground">Opening pull from Gemini.</p>
+      )}
+      {job?.status === "completed" && job.match_source === "gemini" && job.id === sessionGeminiMatchJobId && (
+        <p className="text-sm text-muted-foreground">Prompt matched with Gemini.</p>
+      )}
       {notice && (
         <div role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {notice}

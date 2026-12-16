@@ -141,10 +141,11 @@ export interface AnalysisJob {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
-  hook_source: "signals" | "ollama";
+  hook_source: "signals" | "ollama" | "gemini";
   ollama_model: string | null;
   prompt: string | null;
-  match_source: "none" | "keywords" | "ollama";
+  match_source: "none" | "keywords" | "ollama" | "gemini";
+  gemini_allowed: boolean;
   suggestions: AnalysisSuggestion[];
 }
 
