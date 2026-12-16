@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.base import get_db
-from app.db.models import ActivityLog, Campaign, Clip, MediaAsset, Project, RenderJob
+from app.db.models import ActivityLog, Clip, MediaAsset, Project, RenderJob
 from app.services.system import calculate_directory_size_bytes
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -39,10 +39,6 @@ def get_dashboard_summary(db: Session = Depends(get_db)) -> dict[str, Any]:
     completed_renders = (
         db.scalar(select(func.count(RenderJob.id)).where(RenderJob.status == "completed")) or 0
     )
-    active_campaigns = (
-        db.scalar(select(func.count(Campaign.id)).where(Campaign.status == "active")) or 0
-    )
-
     recent_rows = list(
         db.scalars(select(ActivityLog).order_by(desc(ActivityLog.created_at)).limit(15)).all()
     )
@@ -61,11 +57,6 @@ def get_dashboard_summary(db: Session = Depends(get_db)) -> dict[str, Any]:
             "rejected_clips": rejected_clips,
             "processing_jobs": processing_jobs,
             "completed_renders": completed_renders,
-            "active_campaigns": active_campaigns,
-            # Phase 5 analytics/earnings are explicitly zero until real tracking entries exist
-            "total_views": 0,
-            "estimated_earnings_usd": 0.0,
-            "confirmed_earnings_usd": 0.0,
         },
         "storage": {
             "data_dir": str(cfg.data_path),

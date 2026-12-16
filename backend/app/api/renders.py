@@ -166,4 +166,9 @@ def download_render_output(job_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     if not safe_out.is_file():
         raise HTTPException(status_code=404, detail="Rendered file missing on disk")
-    return FileResponse(str(safe_out), media_type="video/mp4", filename=safe_out.name)
+    return FileResponse(
+        str(safe_out),
+        media_type="video/mp4",
+        filename=safe_out.name,
+        content_disposition_type="inline",
+    )

@@ -144,6 +144,9 @@ def test_project_trim_edl_vertical_export_and_dashboard(
 
     dl_res = client.get(final_job["download_url"])
     assert dl_res.status_code == 200
+    disposition = dl_res.headers["content-disposition"]
+    assert disposition.lower().startswith("inline")
+    assert "filename=" in disposition.lower()
     assert dl_res.headers["content-type"] == "video/mp4"
     assert len(dl_res.content) > 1024
 
@@ -171,8 +174,15 @@ def test_project_trim_edl_vertical_export_and_dashboard(
     assert dash["metrics"]["total_media_assets"] == 1
     assert dash["metrics"]["generated_clips"] == 2
     assert dash["metrics"]["completed_renders"] == 2
-    assert dash["metrics"]["total_views"] == 0
-    assert dash["metrics"]["estimated_earnings_usd"] == 0.0
+    assert set(dash["metrics"]) == {
+        "total_projects",
+        "total_media_assets",
+        "generated_clips",
+        "approved_clips",
+        "rejected_clips",
+        "processing_jobs",
+        "completed_renders",
+    }
     assert dash["storage"]["exports_bytes"] > 0
     assert len(dash["recent_activity"]) >= 4
 
