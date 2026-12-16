@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { RemotionCaptionLayer } from "@/components/RemotionCaptionLayer";
 import { api, resolveApiUrl } from "@/lib/api";
+import { aspectDimensions } from "@/lib/aspectRatio";
 import { formatDuration } from "@/lib/utils";
+import { shiftCaptionCues } from "@/remotion/activeWord";
 import type { AnalysisJob, AnalysisSuggestion, EditingProfile, MediaAsset, Project } from "@/lib/types";
 
 interface AnalysisPageProps {
@@ -46,6 +48,15 @@ export function AnalysisPage({
   const asset = videos.find((item) => item.id === assetId) ?? null;
   const selected: AnalysisSuggestion | null =
     job?.suggestions.find((item) => item.id === selectedId) ?? job?.suggestions[0] ?? null;
+  const activeProfile = profiles.find((item) => item.id === profileId) ?? profiles[0];
+  const [captionWidth, captionHeight] = aspectDimensions(activeProfile?.default_aspect_ratio ?? "9:16");
+  const previewCues = useMemo(
+    () =>
+      selected
+        ? shiftCaptionCues({ generated: true, lines: selected.caption_lines ?? [] }, selected.start_time)
+        : null,
+    [selected?.caption_lines, selected?.id, selected?.start_time]
+  );
 
   useEffect(() => {
     if (initialAssetId) setAssetId(initialAssetId);
@@ -326,9 +337,11 @@ export function AnalysisPage({
                 </div>
               )}
               <RemotionCaptionLayer
-                cues={selected ? { generated: true, lines: selected.caption_lines ?? [] } : null}
+                cues={previewCues}
                 currentTime={selected ? Math.max(0, playhead - selected.start_time) : 0}
                 durationSeconds={selected ? Math.max(0.1, selected.end_time - selected.start_time) : 1}
+                compositionWidth={captionWidth}
+                compositionHeight={captionHeight}
               />
             </div>
             {selected && (

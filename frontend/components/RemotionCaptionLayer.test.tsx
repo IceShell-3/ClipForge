@@ -21,7 +21,15 @@ const cues = {
 
 describe("RemotionCaptionLayer", () => {
   it("falls back to the caption overlay when the player throws", () => {
-    render(<RemotionCaptionLayer cues={cues} currentTime={0.2} durationSeconds={10} />);
+    render(
+      <RemotionCaptionLayer
+        cues={cues}
+        currentTime={0.2}
+        durationSeconds={10}
+        compositionWidth={1080}
+        compositionHeight={1920}
+      />
+    );
     expect(screen.getByTestId("tiktok-caption")).toHaveTextContent(/hello/i);
   });
 });

@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Code2, Play, Plus, Scissors, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { RemotionCaptionLayer } from "@/components/RemotionCaptionLayer";
+import { aspectDimensions } from "@/lib/aspectRatio";
 import { api, resolveApiUrl } from "@/lib/api";
+import { shiftCaptionCues } from "@/remotion/activeWord";
 import { subjectTrackStatusLine } from "@/lib/reframe";
 import { formatDuration, validateTrimRange } from "@/lib/utils";
 import type {
@@ -236,6 +238,14 @@ export function StudioPage({
     (clip) =>
       clip.caption_cues?.generated && playhead >= clip.start_time && playhead <= clip.end_time
   );
+  const [captionWidth, captionHeight] = aspectDimensions(matchedClip?.aspect_ratio ?? aspectRatio);
+  const previewCues = useMemo(
+    () =>
+      matchedClip?.caption_cues
+        ? shiftCaptionCues(matchedClip.caption_cues, matchedClip.start_time)
+        : null,
+    [matchedClip?.caption_cues, matchedClip?.id, matchedClip?.start_time]
+  );
 
   return (
     <div className="space-y-6">
@@ -357,9 +367,11 @@ export function StudioPage({
                       onTimeUpdate={(event) => setPlayhead(event.currentTarget.currentTime)}
                     />
                     <RemotionCaptionLayer
-                      cues={matchedClip?.caption_cues ?? null}
+                      cues={previewCues}
                       currentTime={matchedClip ? Math.max(0, playhead - matchedClip.start_time) : 0}
                       durationSeconds={matchedClip ? Math.max(0.1, matchedClip.end_time - matchedClip.start_time) : 1}
+                      compositionWidth={captionWidth}
+                      compositionHeight={captionHeight}
                     />
                   </div>
 

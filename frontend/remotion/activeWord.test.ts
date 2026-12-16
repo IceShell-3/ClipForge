@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeCaptionWord } from "./activeWord";
+import { activeCaptionWord, shiftCaptionCues } from "./activeWord";
 
 const cues = {
   generated: true,
@@ -14,6 +14,28 @@ const cues = {
     },
   ],
 };
+
+describe("shiftCaptionCues", () => {
+  it("moves source-absolute cue times onto the clip timeline", () => {
+    const shifted = shiftCaptionCues(
+      {
+        generated: true,
+        lines: [
+          {
+            start: 60,
+            end: 61,
+            words: [{ text: "hi", start: 60, end: 61 }],
+          },
+        ],
+      },
+      60
+    );
+    expect(shifted?.lines[0].start).toBe(0);
+    expect(shifted?.lines[0].end).toBe(1);
+    expect(shifted?.lines[0].words[0].start).toBe(0);
+    expect(shifted?.lines[0].words[0].end).toBe(1);
+  });
+});
 
 describe("activeCaptionWord", () => {
   it("highlights only the word that contains the time", () => {
