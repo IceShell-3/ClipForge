@@ -159,7 +159,7 @@ export function RenderQueuePage({ jobs, apiBaseUrl, onRefresh }: RenderQueuePage
                   </div>
                 </div>
 
-                {job.has_output && job.download_url && (
+                {job.status === "completed" && job.has_output && job.download_url && (
                   <video
                     controls
                     playsInline

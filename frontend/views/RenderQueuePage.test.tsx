@@ -39,6 +39,17 @@ describe("RenderQueuePage", () => {
     expect(screen.getByRole("link", { name: /download mp4/i })).toHaveAttribute("download");
   });
 
+  it("does not show a player for a running job even when output and download URL exist", () => {
+    const { container } = render(
+      <RenderQueuePage
+        jobs={[job({ status: "running", progress_pct: 42, has_output: true, download_url: "/api/renders/job-1/download" })]}
+        apiBaseUrl="http://127.0.0.1:8765"
+        onRefresh={vi.fn()}
+      />
+    );
+    expect(container.querySelector("video")).toBeNull();
+  });
+
   it("does not show a player when the job has no output", () => {
     const { container } = render(
       <RenderQueuePage
