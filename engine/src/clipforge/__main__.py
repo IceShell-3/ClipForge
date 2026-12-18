@@ -19,11 +19,28 @@ from clipforge.analysis.pipeline import (
     start_analysis,
 )
 from clipforge.analysis.speech import register_local_model
+from clipforge.editing.captions import map_source_cues_to_timeline, write_srt
+from clipforge.editing.draft import create_draft
+from clipforge.editing.edl import EdlError
+from clipforge.editing.ops import (
+    remove_clip,
+    reorder_clips,
+    restore_interval,
+    set_lock,
+    split_clip,
+    trim_clip,
+)
 from clipforge.projects import (
     ProjectError,
+    activate_revision,
+    commit_edited_edl,
     commit_edl_file,
     create_project,
+    export_edl_json,
+    get_asset_for_project,
+    get_edl,
     get_job,
+    get_project,
     import_asset,
     request_cancel,
 )
@@ -67,6 +84,53 @@ def build_parser() -> argparse.ArgumentParser:
     commit.add_argument("--project-id", required=True)
     commit.add_argument("--edl", required=True)
     commit.add_argument("--reason", default="manual")
+    activate = edl_sub.add_parser("activate", help="Point active revision (undo/redo)")
+    activate.add_argument("--project-id", required=True)
+    activate.add_argument("--revision", type=int, required=True)
+    activate.add_argument("--expected-active", type=int, default=None)
+    export = edl_sub.add_parser("export", help="Write EDL JSON to a file")
+    export.add_argument("--project-id", required=True)
+    export.add_argument("--revision", type=int, required=True)
+    export.add_argument("--output", required=True)
+    split = edl_sub.add_parser("split", help="Split a clip and commit a new revision")
+    split.add_argument("--project-id", required=True)
+    split.add_argument("--clip-id", required=True)
+    split.add_argument("--at-ms", type=int, required=True)
+    trim = edl_sub.add_parser("trim", help="Trim a clip and commit a new revision")
+    trim.add_argument("--project-id", required=True)
+    trim.add_argument("--clip-id", required=True)
+    trim.add_argument("--in-ms", type=int, default=None)
+    trim.add_argument("--out-ms", type=int, default=None)
+    remove = edl_sub.add_parser("remove", help="Remove a clip and commit a new revision")
+    remove.add_argument("--project-id", required=True)
+    remove.add_argument("--clip-id", required=True)
+    restore = edl_sub.add_parser("restore", help="Restore a source interval")
+    restore.add_argument("--project-id", required=True)
+    restore.add_argument("--in-ms", type=int, required=True)
+    restore.add_argument("--out-ms", type=int, required=True)
+    reorder = edl_sub.add_parser("reorder", help="Reorder clips by id list")
+    reorder.add_argument("--project-id", required=True)
+    reorder.add_argument("--ids", required=True, help="Comma-separated clip ids")
+    lock = edl_sub.add_parser("lock", help="Lock or unlock a clip")
+    lock.add_argument("--project-id", required=True)
+    lock.add_argument("--clip-id", required=True)
+    lock.add_argument("--locked", choices=["true", "false"], required=True)
+
+    draft = sub.add_parser("draft", help="Deterministic draft from an analysis run")
+    draft_sub = draft.add_subparsers(dest="draft_command", required=True)
+    d_start = draft_sub.add_parser("start", help="Create a draft EDL revision")
+    d_start.add_argument("--project-id", required=True)
+    d_start.add_argument("--run-id", required=True)
+    d_start.add_argument("--preset", default="balanced")
+    d_start.add_argument("--target-min-ms", type=int, default=None)
+    d_start.add_argument("--target-max-ms", type=int, default=None)
+
+    captions = sub.add_parser("captions", help="Caption mapping helpers")
+    captions_sub = captions.add_subparsers(dest="captions_command", required=True)
+    srt = captions_sub.add_parser("srt", help="Map EDL source cues to timeline and write SRT")
+    srt.add_argument("--project-id", required=True)
+    srt.add_argument("--revision", type=int, required=True)
+    srt.add_argument("--output", required=True)
 
     render = sub.add_parser("render", help="Render a pinned EDL revision")
     render.add_argument("--project-id", required=True)
@@ -190,6 +254,112 @@ def main(argv: list[str] | None = None) -> int:
             print(revision)
             return 0
 
+        if args.command == "edl" and args.edl_command == "activate":
+            conn = _open_db(settings)
+            rev = activate_revision(
+                conn,
+                args.project_id,
+                args.revision,
+                expected_active_revision=args.expected_active,
+            )
+            conn.close()
+            print(rev)
+            return 0
+
+        if args.command == "edl" and args.edl_command == "export":
+            conn = _open_db(settings)
+            path = export_edl_json(conn, args.project_id, args.revision, Path(args.output))
+            conn.close()
+            print(path)
+            return 0
+
+        if args.command == "edl" and args.edl_command in {
+            "split",
+            "trim",
+            "remove",
+            "restore",
+            "reorder",
+            "lock",
+        }:
+            conn = _open_db(settings)
+            project = get_project(conn, args.project_id)
+            if not project["active_revision"]:
+                raise ProjectError("No active EDL revision.")
+            base = int(project["active_revision"])
+            asset = get_asset_for_project(conn, args.project_id)
+            if asset is None:
+                raise ProjectError("Import an asset first.")
+            edl = get_edl(conn, args.project_id, base)
+            kwargs = {
+                "project_id": args.project_id,
+                "asset_id": asset["id"],
+                "fingerprint": asset["fingerprint"],
+                "duration_ms": int(asset["duration_ms"]),
+            }
+            if args.edl_command == "split":
+                edited = split_clip(edl, args.clip_id, args.at_ms, **kwargs)
+                reason = "split"
+            elif args.edl_command == "trim":
+                edited = trim_clip(
+                    edl,
+                    args.clip_id,
+                    source_in_ms=args.in_ms,
+                    source_out_ms=args.out_ms,
+                    **kwargs,
+                )
+                reason = "trim"
+            elif args.edl_command == "remove":
+                edited = remove_clip(edl, args.clip_id, **kwargs)
+                reason = "remove"
+            elif args.edl_command == "restore":
+                edited = restore_interval(
+                    edl,
+                    source_in_ms=args.in_ms,
+                    source_out_ms=args.out_ms,
+                    **kwargs,
+                )
+                reason = "restore"
+            elif args.edl_command == "reorder":
+                ids = [part.strip() for part in args.ids.split(",") if part.strip()]
+                edited = reorder_clips(edl, ids, **kwargs)
+                reason = "reorder"
+            else:
+                edited = set_lock(
+                    edl,
+                    args.clip_id,
+                    locked=(args.locked == "true"),
+                    **kwargs,
+                )
+                reason = "lock"
+            revision = commit_edited_edl(conn, args.project_id, edited, reason, base_revision=base)
+            conn.close()
+            print(revision)
+            return 0
+
+        if args.command == "draft" and args.draft_command == "start":
+            conn = _open_db(settings)
+            result = create_draft(
+                conn,
+                args.project_id,
+                run_id=args.run_id,
+                preset=args.preset,
+                target_min_ms=args.target_min_ms,
+                target_max_ms=args.target_max_ms,
+            )
+            print(json.dumps({k: result[k] for k in ("jobId", "revision", "clipCount", "warning")}, indent=2))
+            conn.close()
+            return 0
+
+        if args.command == "captions" and args.captions_command == "srt":
+            conn = _open_db(settings)
+            edl = get_edl(conn, args.project_id, args.revision)
+            cues = (edl.get("captions") or {}).get("cues") or []
+            mapped = map_source_cues_to_timeline(edl["clips"], cues)
+            path = write_srt(mapped, Path(args.output))
+            conn.close()
+            print(path)
+            return 0
+
         if args.command == "render":
             conn = _open_db(settings)
             job_id = render_revision(
@@ -275,7 +445,7 @@ def main(argv: list[str] | None = None) -> int:
             conn.close()
             return 0
 
-    except (ProjectError, RenderError, ValueError) as exc:
+    except (ProjectError, RenderError, ValueError, EdlError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
 

@@ -7,26 +7,25 @@
 
 ## Current phase
 
-Phase 2 — Local analysis engine (**implementation complete; awaiting acceptance before Phase 3**).
+Phase 3 — Draft planner, revisions, captions (**implementation complete; awaiting acceptance before Phase 4**).
 
-- Phase 1 — Media import/export (**accepted** 2026-12-18)
-- Phase 0 — Foundation (**accepted** 2026-12-18)
+- Phase 2 accepted · Phase 1 accepted · Phase 0 accepted
 
-## Phase 2 completed
+## Phase 3 completed
 
-- Migration `002_analysis`: `analysis_runs`, `transcript_segments`, `feature_windows`, `registered_models`
-- Stages: audio RMS/peak (16 kHz mono pipe), vision (~1 fps gray 320×180), optional speech via registered local faster-whisper only
-- 2s feature windows with robust audio norms + missing flags
-- Cache reuse on identical fingerprint + config hash; speech flag changes config
-- CLI: `analysis start|get`, `model register --path` (no download)
-- Plan: `docs/superpowers/plans/2026-12-18-phase-2-local-analysis.md`
+- Deterministic window scoring + candidate aggregation + duration-budget planner (`editing/score.py`, `select.py`, `draft.py`)
+- EDL ops: split / trim / remove / restore / reorder / lock; activate (undo/redo pointer); export JSON
+- Caption source→timeline mapping + SRT writer (`editing/captions.py`) — matches MASTER_PLAN §5.2 example fixture
+- CLI: `draft start`, `edl activate|export|split|trim|remove|restore|reorder|lock`, `captions srt`
+- Burn-in captions deferred (sidecar SRT only this phase)
+- Plan: `docs/superpowers/plans/2026-12-18-phase-3-draft-captions.md`
 
 ## Commands and evidence
 
 ```powershell
 Set-Location engine
 .\.venv\Scripts\python.exe -m pytest
-# 20 passed in 5.52s
+# 27 passed in 5.89s
 Set-Location ..
 ```
 
@@ -34,21 +33,18 @@ Set-Location ..
 
 | Gate | Result |
 |---|---|
-| Non-speech features without model | **PASS** |
-| Silent source → missing_audio, vision present | **PASS** |
-| Tone fixture → audio energy | **PASS** |
-| Cache hit on repeat analysis | **PASS** |
-| Speech requested without model still completes | **PASS** (`missing_speech`) |
-| No auto model download | **PASS** (register local dir only) |
-| A10 60-minute founder benchmark | **NOT VERIFIED** (no owned long recording run) |
-| Real faster-whisper transcription | **NOT VERIFIED** (package/model not installed on this host) |
+| A3 deterministic planner / no invalid overlaps | **PASS** (unit + draft integration) |
+| A6 caption mapping + SRT | **PASS** (exact §5.2 fixture) |
+| Round-trip EDL export | **PASS** |
+| Source unchanged by draft | **PASS** |
+| Target shortfall warning path | **PASS** (planner returns warning string) |
+| Optional caption burn-in | **NOT VERIFIED** / deferred |
+| Three owned-gameplay draft notes | **NOT VERIFIED** |
 
-## Blockers before Phase 3
+## Blockers before Phase 4
 
-None for draft planner work.
-
-Deferred: install/register a local whisper model when you want speech timestamps; run a 60-minute owned file for A10 numbers.
+**Rust/Cargo still missing** — Phase 4 Tauri host cannot build until the toolchain is installed.
 
 ## Next smallest task
 
-After Phase 2 acceptance: Phase 3 — deterministic draft planner, revisions/edit ops, caption mapping/SRT.
+After Phase 3 acceptance: Phase 4 — Tauri host + stdio worker protocol (requires Rust), or install Rust first then continue.

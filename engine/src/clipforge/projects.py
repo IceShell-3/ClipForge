@@ -255,6 +255,52 @@ def cas_job_status(
     return cur.rowcount == 1
 
 
+def activate_revision(
+    conn: sqlite3.Connection,
+    project_id: str,
+    target_revision: int,
+    *,
+    expected_active_revision: int | None = None,
+) -> int:
+    project = get_project(conn, project_id)
+    if expected_active_revision is not None and project["active_revision"] != expected_active_revision:
+        raise ProjectError("CONFLICT: active revision changed.")
+    row = conn.execute(
+        "SELECT 1 FROM edl_revisions WHERE project_id = ? AND revision = ?",
+        (project_id, target_revision),
+    ).fetchone()
+    if row is None:
+        raise ProjectError("EDL revision not found.")
+    conn.execute(
+        "UPDATE projects SET active_revision = ?, updated_at = ? WHERE id = ?",
+        (target_revision, utc_now_iso(), project_id),
+    )
+    conn.commit()
+    return target_revision
+
+
+def commit_edited_edl(
+    conn: sqlite3.Connection,
+    project_id: str,
+    edl_data: dict[str, Any],
+    reason: str,
+    *,
+    base_revision: int,
+) -> int:
+    """Commit a new revision from an edited EDL with optimistic concurrency on base."""
+    project = get_project(conn, project_id)
+    if project["active_revision"] != base_revision:
+        raise ProjectError("CONFLICT: active revision changed.")
+    return commit_edl(conn, project_id, edl_data, reason, base_revision=base_revision)
+
+
+def export_edl_json(conn: sqlite3.Connection, project_id: str, revision: int, path: Path) -> Path:
+    edl = get_edl(conn, project_id, revision)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(edl, indent=2), encoding="utf-8")
+    return path
+
+
 def request_cancel(conn: sqlite3.Connection, job_id: str) -> sqlite3.Row:
     job = get_job(conn, job_id)
     if job["status"] in {"succeeded", "failed", "cancelled", "interrupted"}:
