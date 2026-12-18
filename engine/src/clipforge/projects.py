@@ -310,3 +310,21 @@ def request_cancel(conn: sqlite3.Connection, job_id: str) -> sqlite3.Row:
     else:
         cas_job_status(conn, job_id, ("running", "cancel_requested"), "cancel_requested")
     return get_job(conn, job_id)
+
+
+def mark_interrupted_jobs(conn: sqlite3.Connection) -> int:
+    """On worker/host start, mark leftover running jobs interrupted without touching exports/sources."""
+    now = utc_now_iso()
+    cur = conn.execute(
+        """
+        UPDATE jobs
+        SET status = 'interrupted',
+            ended_at = ?,
+            error_code = COALESCE(error_code, 'WORKER_EXITED'),
+            error_message = COALESCE(error_message, 'Recovered after unexpected worker stop')
+        WHERE status IN ('running', 'cancel_requested')
+        """,
+        (now,),
+    )
+    conn.commit()
+    return int(cur.rowcount)

@@ -176,9 +176,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _open_db(settings: EngineSettings):
+    from clipforge.projects import mark_interrupted_jobs
+
     settings.ensure_directories()
     conn = connect(settings.db_path)
-    migrate(conn)
+    migrate(conn, db_path=settings.db_path)
+    mark_interrupted_jobs(conn)
     return conn
 
 

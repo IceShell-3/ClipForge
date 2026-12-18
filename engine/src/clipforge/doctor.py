@@ -47,7 +47,7 @@ def _rust_toolchain() -> dict[str, Any]:
         "rustc_path": rustc,
         "cargo_path": cargo,
         "tauri_ready": bool(rustc and cargo),
-        "note": "Tauri desktop host is deferred until Rust/Cargo are installed (Phase 4).",
+        "note": "If Defender blocks .cargo\\bin stubs, prefer .rustup\\toolchains\\...\\bin via tools/use-rust-toolchain.ps1.",
     }
 
 
@@ -123,6 +123,12 @@ def run_doctor(settings: EngineSettings | None = None) -> dict[str, Any]:
         "speech": speech,
         "rust": rust,
         "network_required_for_doctor": False,
+        "offline": {
+            "default_mode": True,
+            "unsolicited_network": False,
+            "model_auto_download": False,
+            "note": "After setup, import/analyze/edit/export stay local. Model downloads are explicit opt-in only.",
+        },
         "warnings": warnings,
     }
     return report

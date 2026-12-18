@@ -31,9 +31,12 @@ from clipforge.projects import (
     get_job,
     get_project,
     import_asset,
+    mark_interrupted_jobs,
     request_cancel,
 )
 from clipforge.protocol import PROTOCOL_VERSION
+from clipforge.security.paths import PathSecurityError, ensure_local_filesystem_path
+from clipforge.security.redact import redact_text
 
 MAX_LINE_BYTES = 1_000_000
 
@@ -58,7 +61,7 @@ def _err(req_id: str | None, code: str, message: str, *, retryable: bool = False
     body: dict[str, Any] = {
         "v": PROTOCOL_VERSION,
         "ok": False,
-        "error": {"code": code, "message": message, "retryable": retryable},
+        "error": {"code": code, "message": redact_text(message), "retryable": retryable},
     }
     if req_id is not None:
         body["id"] = req_id
@@ -73,16 +76,12 @@ def _require_local_path(raw: str, *, label: str) -> Path:
     text = (raw or "").strip()
     if not text:
         raise ProtocolError("INVALID_INPUT", f"{label} is required.")
-    lower = text.lower()
-    if "://" in text and not lower.startswith("file:"):
-        raise ProtocolError("ACCESS_DENIED", "Network URLs are not allowed.")
-    path = Path(text).expanduser()
-    # Reject path traversal attempts that escape via .. when later joined — resolve and check.
     try:
-        resolved = path.resolve()
+        return ensure_local_filesystem_path(text, must_exist=False)
+    except PathSecurityError as exc:
+        raise ProtocolError("ACCESS_DENIED", str(exc)) from exc
     except OSError as exc:
         raise ProtocolError("INVALID_INPUT", f"Invalid path for {label}.") from exc
-    return resolved
 
 
 class WorkerSession:
@@ -90,7 +89,8 @@ class WorkerSession:
         self.settings = settings or EngineSettings.load()
         self.settings.ensure_directories()
         self.conn = connect(self.settings.db_path)
-        migrate(self.conn)
+        migrate(self.conn, db_path=self.settings.db_path)
+        mark_interrupted_jobs(self.conn)
         self._seq = 0
         self._read_grants: dict[str, Path] = {}
         self._write_grants: dict[str, Path] = {}

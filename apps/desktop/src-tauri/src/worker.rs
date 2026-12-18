@@ -9,11 +9,13 @@ pub struct Worker {
     child: Child,
     stdin: ChildStdin,
     stdout: BufReader<std::process::ChildStdout>,
+    python: PathBuf,
+    repo_root: PathBuf,
 }
 
 impl Worker {
     pub fn spawn(python: PathBuf, repo_root: PathBuf) -> Result<Self, String> {
-        let mut child = Command::new(python)
+        let mut child = Command::new(&python)
             .arg("-m")
             .arg("clipforge")
             .arg("worker")
@@ -29,10 +31,30 @@ impl Worker {
             child,
             stdin,
             stdout: BufReader::new(stdout),
+            python,
+            repo_root,
         })
     }
 
+    fn ensure_alive(&mut self) -> Result<(), String> {
+        match self.child.try_wait() {
+            Ok(None) => Ok(()),
+            Ok(Some(status)) => {
+                let restarted = Self::spawn(self.python.clone(), self.repo_root.clone())?;
+                *self = restarted;
+                Err(format!(
+                    "Worker exited ({status}); restarted. Retry the request."
+                ))
+            }
+            Err(e) => Err(format!("Worker status check failed: {e}")),
+        }
+    }
+
     pub fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        if let Err(msg) = self.ensure_alive() {
+            // One automatic respawn; caller should retry once after seeing this.
+            return Err(msg);
+        }
         let id = Uuid::new_v4().to_string();
         let msg = json!({
             "v": 1,
@@ -41,21 +63,22 @@ impl Worker {
             "params": params,
         });
         let line = serde_json::to_string(&msg).map_err(|e| e.to_string())?;
-        writeln!(self.stdin, "{line}").map_err(|e| format!("Write failed: {e}"))?;
-        self.stdin.flush().map_err(|e| format!("Flush failed: {e}"))?;
+        if writeln!(self.stdin, "{line}").is_err() || self.stdin.flush().is_err() {
+            let restarted = Self::spawn(self.python.clone(), self.repo_root.clone())?;
+            *self = restarted;
+            return Err("Worker write failed; restarted. Retry the request.".into());
+        }
 
         loop {
             let mut response = String::new();
-            self.stdout
-                .read_line(&mut response)
-                .map_err(|e| format!("Read failed: {e}"))?;
-            if response.trim().is_empty() {
-                return Err("Worker closed stdout".into());
+            if self.stdout.read_line(&mut response).is_err() || response.trim().is_empty() {
+                let restarted = Self::spawn(self.python.clone(), self.repo_root.clone())?;
+                *self = restarted;
+                return Err("Worker closed stdout; restarted. Retry the request.".into());
             }
             let value: Value =
                 serde_json::from_str(&response).map_err(|e| format!("Bad JSON: {e}"))?;
             if value.get("event").is_some() {
-                // Progress events are ignored by this sync helper; UI can poll job.get later.
                 continue;
             }
             if value.get("id").and_then(|v| v.as_str()) != Some(id.as_str()) {

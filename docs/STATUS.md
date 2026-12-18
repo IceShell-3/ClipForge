@@ -7,50 +7,52 @@
 
 ## Current phase
 
-Phase 5 — Editable timeline and export UX (**complete for this session**). Stop before Phase 6.
+Phase 6 — Reliability, distribution and private pilot (**complete for this session**). Stop before Phase 7.
 
-- Phase 4 accepted 2026-12-18 · Phase 3–0 accepted
+- Phase 5 **accepted** 2026-12-18 · Phase 4–0 accepted
 
-## Phase 5 progress
+## Phase 6 deliverables
 
-### Done
+### Hardening
 
-- Worker: `edl.get` / `edl.commit` / `edl.activate` / `edl.applyOp` / `grant.writeFile`; `render.start` via `saveGrantId`
-- Ops wired: split, trim, remove, restore, reorder, lock → new revision
-- Desktop UI: library → analysis → draft → editor list timeline, keyboard undo/redo/delete/seek, export dialog + open folder
-- Presets: `1080p30`, `720p30`
-- Plan: `docs/superpowers/plans/2026-12-18-phase-5-timeline-export.md`
-- Protocol schema updated
+- Symlink / network-path rejection (`security/paths.py`)
+- Diagnostic redaction (`security/redact.py`); worker errors redacted
+- DB migrate backup (`.pre-migrate.bak`) before pending migrations
+- `mark_interrupted_jobs` on worker/CLI DB open
+- Tauri worker auto-respawn after unexpected exit
+- Doctor reports explicit offline / no auto-download posture
+- Reliability tests: cancel vs existing export, overwrite=false, interrupt recovery
+
+### Packaging / pilot docs
+
+- [SETUP.md](SETUP.md), [PILOT.md](PILOT.md), [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)
+- [metrics-template.csv](metrics-template.csv)
+- `tools/smoke.ps1`, `tools/benchmark.ps1`
+- Plan: `docs/superpowers/plans/2026-12-18-phase-6-reliability-pilot.md`
 
 ### Evidence
 
 ```powershell
 Set-Location engine
 .\.venv\Scripts\python.exe -m pytest
-# 30 passed
+# 38 passed, 1 skipped (symlink privilege)
 Set-Location ..\apps\desktop
 npm run typecheck
-npm run build
-# use tools\use-rust-toolchain.ps1 + VS amd64 env
-Set-Location src-tauri
-cargo check
+# cargo check (use-rust-toolchain + VS amd64) PASS
+..\..\tools\benchmark.ps1
+# synthetic_import_s ~0.16 render_s ~0.80; A10_LONG=NOT_VERIFIED
 ```
 
-### Acceptance (session)
+### Acceptance
 
 | Gate | Result |
 |---|---|
-| Draft → edit ops → undo via activate | **PASS** (pytest worker) |
-| Export with write grant | **PASS** (pytest worker) |
-| Desktop typecheck + Vite build | **PASS** |
-| Tauri cargo check with new commands | **PASS** |
-| Interactive GUI export / 125–150% scaling | **NOT VERIFIED** in-session (manual) |
-| Frame-exact proxy preview | Deferred (approximate playhead only) |
-
-## Phase 4 (prior)
-
-Host binary builds; `tools/phase4-host-smoke.ps1` and `tools/use-rust-toolchain.ps1` (Defender stubs workaround).
+| A7 cancel / no overwrite / interrupt mark | **PASS** (tests) |
+| A8 offline posture documented | **PASS** (doctor flags + docs); traffic capture **NOT VERIFIED** |
+| A9 path/symlink/URL denial + redaction | **PASS** |
+| A10 60/120‑min founder bench | **NOT VERIFIED** (short synthetic only) |
+| Public distribution | **Not approved** — private alpha / unsigned |
 
 ## Next
 
-Phase 6 — Reliability, distribution and pilot. Do not start until Phase 5 is accepted.
+Phase 7 — static marketing/download website. Do not start until Phase 6 is accepted and packaging/pilot gates you care about are waived or closed.
