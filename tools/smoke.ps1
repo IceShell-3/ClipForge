@@ -9,8 +9,13 @@ if ($LASTEXITCODE -ne 0) { throw "doctor failed" }
 
 Write-Host "== pytest (engine) =="
 $py = Join-Path $repo "engine\.venv\Scripts\python.exe"
-& $py -m pytest -q
-if ($LASTEXITCODE -ne 0) { throw "pytest failed" }
+Push-Location (Join-Path $repo "engine")
+try {
+  & $py -m pytest -q tests
+  if ($LASTEXITCODE -ne 0) { throw "pytest failed" }
+} finally {
+  Pop-Location
+}
 
 Write-Host "== phase4 host smoke =="
 & "$repo\tools\phase4-host-smoke.ps1"

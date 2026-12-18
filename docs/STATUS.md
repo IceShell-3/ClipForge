@@ -1,31 +1,32 @@
 # ClipForge AI — Status (master plan)
 
-**Branch:** `feat/phase-8-desktop-entitlement` (PR #4)  
+**Branch:** `main`  
 **Updated:** 2026-12-18
 
-## Current phase
+## Current
 
-Phase 8 engineering for **local premium + Stripe TEST sandbox** is complete on this PR.  
-Awaiting: founder `sk_test_` keys, pilot CSV collection (A11), and a later **live-charge** launch approval.
+PR [#4](https://github.com/IceShell-3/ClipForge/pull/4) **merged**. Local `main` synced.
 
-## Stripe TEST
+### Stripe TEST
 
-- Checkout + redeem (desktop Plan panel)
-- Optional local webhook: `python -m clipforge billing webhook-test`
-- Env helper: `tools/load-stripe-env.ps1`
-- Example env: `docs/stripe-test.env.example`
-- `sk_live_` refused
+- `engine/.env` created from `docs/stripe-test.env.example` (**placeholders** — replace with Dashboard `sk_test_` + `price_`)
+- `pip install -e ".[billing]"` done in engine venv
+- Checkout will stay `NOT_CONFIGURED` until placeholders are replaced
 
-## Pilot
+### Pilot
 
-```powershell
-.\tools\pilot-metrics.ps1 -CsvPath .\docs\fixtures\pilot-sample.csv
-.\tools\pilot-metrics.ps1 -CsvPath .\docs\metrics-template.csv
-```
+- Sample rollup: `docs/fixtures/pilot-sample.csv` → A11 **NOT_VERIFIED** (3 synthetic rows)
+- Private-alpha `.\tools\smoke.ps1` → **SMOKE_OK** (doctor + engine pytest + Phase 4 host)
+- Real human pilot still needed: [PILOT.md](PILOT.md) with owned footage → metrics CSV → `.\tools\pilot-metrics.ps1`
 
-## Next (human)
+### Doctor (this machine)
 
-1. Merge PR #4 when ready  
-2. Add real `engine/.env` test keys (never commit)  
-3. Run private pilot; fill metrics  
-4. Only then approve live Stripe / public download  
+- ffmpeg/ffprobe + NVENC encode **PASS**
+- Speech deps missing; use `tools\use-rust-toolchain.ps1` when PATH lacks rustc
+
+## Blocked on you
+
+1. Paste real Stripe Dashboard **test** `sk_test_` + `price_` into `engine/.env` (placeholders → `configured: false`)  
+2. Run private pilot sessions and fill metrics (≥10 rows for A11)  
+3. Separate approval for **live** charges / public download  
+4. Merge follow-up [#5](https://github.com/IceShell-3/ClipForge/pull/5) (placeholder guard + smoke pytest scope)  
