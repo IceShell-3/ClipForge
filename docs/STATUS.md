@@ -7,52 +7,41 @@
 
 ## Current phase
 
-Phase 6 — Reliability, distribution and private pilot (**complete for this session**). Stop before Phase 7.
+Phase 7 — Real website (**complete for this session**). Stop before Phase 8.
 
-- Phase 5 **accepted** 2026-12-18 · Phase 4–0 accepted
+- Phase 6 **accepted** 2026-12-18 · Phase 5–0 accepted
 
-## Phase 6 deliverables
+## Phase 7 deliverables
 
-### Hardening
-
-- Symlink / network-path rejection (`security/paths.py`)
-- Diagnostic redaction (`security/redact.py`); worker errors redacted
-- DB migrate backup (`.pre-migrate.bak`) before pending migrations
-- `mark_interrupted_jobs` on worker/CLI DB open
-- Tauri worker auto-respawn after unexpected exit
-- Doctor reports explicit offline / no auto-download posture
-- Reliability tests: cancel vs existing export, overwrite=false, interrupt recovery
-
-### Packaging / pilot docs
-
-- [SETUP.md](SETUP.md), [PILOT.md](PILOT.md), [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)
-- [metrics-template.csv](metrics-template.csv)
-- `tools/smoke.ps1`, `tools/benchmark.ps1`
-- Plan: `docs/superpowers/plans/2026-12-18-phase-6-reliability-pilot.md`
+- Spec: `docs/superpowers/specs/2026-12-18-phase-7-website-design.md` (approved)
+- Plan: `docs/superpowers/plans/2026-12-18-phase-7-website.md`
+- Static site: `apps/web` (Vite + React)
+  - Honest private-alpha download (no fake binary)
+  - Mailto-only feedback (`feedback@clipforge.local` placeholder)
+  - Requirements, install overview, privacy, limitations, checksum placeholders
+  - Product layout illustration (labeled; not a browser editor)
 
 ### Evidence
 
 ```powershell
-Set-Location engine
-.\.venv\Scripts\python.exe -m pytest
-# 38 passed, 1 skipped (symlink privilege)
-Set-Location ..\apps\desktop
-npm run typecheck
-# cargo check (use-rust-toolchain + VS amd64) PASS
-..\..\tools\benchmark.ps1
-# synthetic_import_s ~0.16 render_s ~0.80; A10_LONG=NOT_VERIFIED
+Set-Location apps\web
+npm install
+npm run build
+# typecheck + vite build PASS
 ```
 
 ### Acceptance
 
 | Gate | Result |
 |---|---|
-| A7 cancel / no overwrite / interrupt mark | **PASS** (tests) |
-| A8 offline posture documented | **PASS** (doctor flags + docs); traffic capture **NOT VERIFIED** |
-| A9 path/symlink/URL denial + redaction | **PASS** |
-| A10 60/120‑min founder bench | **NOT VERIFIED** (short synthetic only) |
-| Public distribution | **Not approved** — private alpha / unsigned |
+| Static marketing site builds | **PASS** |
+| No account / upload / billing / fake social proof | **PASS** |
+| Download honesty (not published) | **PASS** |
+| Mailto feedback | **PASS** (placeholder address) |
+| A11 pilot metrics (10 testers / export success) | **NOT VERIFIED** |
+| A12 public artifact + checksum match | **NOT VERIFIED** (no public build) |
+| Live public deploy | **Not authorized** this session |
 
 ## Next
 
-Phase 7 — static marketing/download website. Do not start until Phase 6 is accepted and packaging/pilot gates you care about are waived or closed.
+Phase 8 only after explicit approval (paid features). Until then: pilot, packaging, and replace mailto when a real inbox exists.

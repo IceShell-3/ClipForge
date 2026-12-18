@@ -60,3 +60,4 @@ engine/tmp/
 engine/**/*.egg-info/
 apps/**/target/
 apps/desktop/dist/
+apps/web/dist/
