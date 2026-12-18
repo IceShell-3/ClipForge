@@ -128,10 +128,51 @@ def _require_test_client():
     return stripe, price
 
 
+def inspect_test_price() -> dict[str, Any]:
+    """Fetch configured TEST price metadata (never returns secrets or full price id)."""
+    stripe, price_id = _require_test_client()
+    price = stripe.Price.retrieve(price_id, expand=["product"])
+    data = price.to_dict() if hasattr(price, "to_dict") else dict(price)
+    if data.get("livemode"):
+        raise StripeTestError("Configured price is livemode; use a TEST mode price.", code="ACCESS_DENIED")
+    product = data.get("product")
+    product_name = product.get("name") if isinstance(product, dict) else None
+    unit = data.get("unit_amount")
+    currency = (data.get("currency") or "").lower()
+    recurring = data.get("recurring") or {}
+    interval = recurring.get("interval")
+    interval_count = recurring.get("interval_count") or 1
+    price_type = data.get("type")
+    usd_amount = (unit / 100.0) if unit is not None and currency == "usd" else None
+    is_15_usd_month = (
+        price_type == "recurring"
+        and currency == "usd"
+        and unit == 1500
+        and interval == "month"
+        and interval_count == 1
+    )
+    return {
+        "active": bool(data.get("active")),
+        "type": price_type,
+        "currency": currency,
+        "unitAmount": unit,
+        "unitAmountUsd": usd_amount,
+        "recurringInterval": interval,
+        "recurringIntervalCount": interval_count,
+        "productName": product_name,
+        "livemode": bool(data.get("livemode")),
+        "isCreator15UsdMonth": is_15_usd_month,
+        "checkoutMode": "subscription" if price_type == "recurring" else "payment",
+        "liveCharges": False,
+    }
+
+
 def create_test_checkout_session() -> dict[str, Any]:
     stripe, price = _require_test_client()
+    price_info = inspect_test_price()
+    mode = price_info["checkoutMode"]
     session = stripe.checkout.Session.create(
-        mode="payment",
+        mode=mode,
         line_items=[{"price": price, "quantity": 1}],
         success_url=_success_url(),
         cancel_url=_cancel_url(),
@@ -141,7 +182,11 @@ def create_test_checkout_session() -> dict[str, Any]:
         "sessionId": session["id"],
         "url": session["url"],
         "mode": "test",
+        "checkoutMode": mode,
         "liveCharges": False,
+        "priceUnitAmountUsd": price_info.get("unitAmountUsd"),
+        "priceRecurringInterval": price_info.get("recurringInterval"),
+        "productName": price_info.get("productName"),
     }
 
 

@@ -41,7 +41,7 @@ def run_test_webhook_server(host: str = "127.0.0.1", port: int = 8787) -> None:
     """Local Stripe TEST webhook receiver. Use: stripe listen --forward-to http://127.0.0.1:8787/webhook"""
     _load_engine_dotenv()
     secret = _webhook_secret()
-    if not secret.startswith("whsec_"):
+    if not secret.startswith("whsec_") or "replace_me" in secret.lower():
         raise StripeTestError(
             "Set STRIPE_WEBHOOK_SECRET=whsec_… (from `stripe listen` or Dashboard test endpoint).",
             code="NOT_CONFIGURED",

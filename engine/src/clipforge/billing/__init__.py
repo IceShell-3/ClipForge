@@ -3,6 +3,7 @@
 from clipforge.billing.stripe_test import (
     StripeTestError,
     create_test_checkout_session,
+    inspect_test_price,
     redeem_test_checkout_session,
     stripe_test_status,
 )
@@ -10,6 +11,7 @@ from clipforge.billing.stripe_test import (
 __all__ = [
     "StripeTestError",
     "create_test_checkout_session",
+    "inspect_test_price",
     "redeem_test_checkout_session",
     "stripe_test_status",
 ]
