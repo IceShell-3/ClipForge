@@ -16,15 +16,17 @@ PR [#4](https://github.com/IceShell-3/ClipForge/pull/4) **merged**. Local `main`
 ### Pilot
 
 - Sample rollup: `docs/fixtures/pilot-sample.csv` → A11 **NOT_VERIFIED** (3 synthetic rows)
-- Real pilot: follow [PILOT.md](PILOT.md) with owned footage; append rows to metrics CSV; run `.\tools\pilot-metrics.ps1`
+- Private-alpha `.\tools\smoke.ps1` → **SMOKE_OK** (doctor + engine pytest + Phase 4 host)
+- Real human pilot still needed: [PILOT.md](PILOT.md) with owned footage → metrics CSV → `.\tools\pilot-metrics.ps1`
 
 ### Doctor (this machine)
 
 - ffmpeg/ffprobe + NVENC encode **PASS**
-- Speech deps missing; Rust stubs may need `tools\use-rust-toolchain.ps1` on PATH for Tauri
+- Speech deps missing; use `tools\use-rust-toolchain.ps1` when PATH lacks rustc
 
 ## Blocked on you
 
-1. Edit `engine/.env` with real Stripe **test** secret + price (never commit)  
-2. Run private pilot sessions and fill metrics  
+1. Paste real Stripe Dashboard **test** `sk_test_` + `price_` into `engine/.env` (placeholders → `configured: false`)  
+2. Run private pilot sessions and fill metrics (≥10 rows for A11)  
 3. Separate approval for **live** charges / public download  
+4. Merge follow-up [#5](https://github.com/IceShell-3/ClipForge/pull/5) (placeholder guard + smoke pytest scope)  
