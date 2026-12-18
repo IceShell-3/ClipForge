@@ -1,35 +1,48 @@
 # ClipForge AI
 
-A local-first, modular AI video clipping studio for Windows built with **Next.js (App Router)** for the web UI, FastAPI, SQLAlchemy/SQLite, and FFmpeg (with NVIDIA/AMD/Intel GPU acceleration and CPU fallback). The Electron desktop path still exists but is temporarily stale until it is repackaged for Next.
+Windows-first local AI video editor. Product scope and phase gates live in **[docs/MASTER_PLAN.md](docs/MASTER_PLAN.md)**.
+
+This repository currently contains two parallel tracks ([docs/ADR/0001-parallel-legacy-studio.md](docs/ADR/0001-parallel-legacy-studio.md)):
+
+| Track | Location | Role |
+|---|---|---|
+| **Master-plan engine (Phase 0+)** | `engine/`, `tools/`, `packages/`, `apps/desktop-placeholder/` | Doctor, fixtures, future Tauri worker |
+| **Legacy studio** | `backend/`, `frontend/`, `desktop/`, `scripts/` | Working Next.js + FastAPI clipping studio |
 
 ## Key Principles
 
-- **Local-first & open-source**: Core functionality runs locally on Windows with no mandatory subscriptions.
-- **Real functionality only**: Every metric, media probe, render job, and export reflects actual persisted data.
-- **Original media preserved**: Source files are never mutated or deleted when managing your library.
-- **Configuration-driven**: Editing profiles (`config/editing_profiles/`) and campaign rules (`config/campaign_schema.json`) live in structured JSON, never hardcoded.
+- **Local-first**: Core editing stays on this machine; no required login or watermark.
+- **Real functionality only**: No fake AI success or inert production controls.
+- **Original media preserved**: Source files are read-only inputs.
+- **Zero incremental paid spend for MVP**: No cloud render or commercial model APIs.
 
-## Quick Start (Windows PowerShell)
+## Phase 0 quick start (master plan)
 
 ```powershell
-# 1. Install backend, frontend, and desktop dependencies
-.\scripts\setup.ps1
+.\tools\bootstrap.ps1
+.\tools\doctor.ps1
+.\engine\.venv\Scripts\python.exe -m pytest
+```
 
-# 2. Launch backend + Next.js web UI (recommended)
+Doctor checks FFmpeg/FFprobe, disk, a tiny H.264 encode (NVENC if usable, else CPU), speech dependency presence, and Rust availability. It does **not** download models and does **not** need the network.
+
+Desktop UI for the master-plan host is a status placeholder until Rust/Cargo are installed: open `apps/desktop-placeholder/index.html`.
+
+## Legacy studio quick start
+
+```powershell
+.\scripts\setup.ps1
 .\scripts\dev.ps1 -WebOnly
 # UI: http://127.0.0.1:3000  API: http://127.0.0.1:8765
-
-# Optional: Electron desktop (expects legacy Vite build — stale this slice)
-# .\scripts\dev.ps1
-
-# 3. Run all automated verification tests
 .\scripts\test.ps1
 ```
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — System design, database schema, EDL format, and SaaS migration path
-- [ROADMAP.md](ROADMAP.md) — Six-phase delivery roadmap
-- [PROGRESS.md](PROGRESS.md) — Verified milestone progress and test evidence
-- [REQUIREMENTS.md](REQUIREMENTS.md) — Functional requirements and Phase 1 acceptance criteria
-- [SECURITY.md](SECURITY.md) — Threat model, IPC hardening, and privacy safeguards
+- [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md) — Source of truth (2027 plan)
+- [docs/STATUS.md](docs/STATUS.md) — Master-plan phase evidence and blockers
+- [docs/ADR/](docs/ADR/) — Architecture decisions
+- [docs/LICENSES.md](docs/LICENSES.md) — Dependency / distribution notes
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Legacy studio design (FastAPI path)
+- [ROADMAP.md](ROADMAP.md) / [PROGRESS.md](PROGRESS.md) — Legacy studio milestones
+- [SECURITY.md](SECURITY.md) — Legacy threat notes (see also master plan §9)

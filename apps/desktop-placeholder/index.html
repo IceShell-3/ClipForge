@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ClipForge AI — Desktop setup status</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #14161a;
+        --fg: #e8eaed;
+        --muted: #9aa0a6;
+        --accent: #8b5cf6;
+        --warn: #f59e0b;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        background: radial-gradient(1200px 600px at 20% -10%, #1f2430 0%, var(--bg) 55%);
+        color: var(--fg);
+        display: grid;
+        place-items: center;
+        padding: 2rem;
+      }
+      main {
+        max-width: 40rem;
+      }
+      h1 {
+        font-size: 1.75rem;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        margin: 0 0 0.5rem;
+      }
+      p {
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .status {
+        margin-top: 1.5rem;
+        padding: 1rem 1.1rem;
+        border: 1px solid #2a2f3a;
+        border-radius: 0.5rem;
+        background: #0f1115;
+      }
+      .status strong {
+        color: var(--warn);
+      }
+      code {
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 0.9em;
+        color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ClipForge AI</h1>
+      <p>
+        This is a Phase 0 desktop shell placeholder. It does not edit video, open files, or call a
+        worker. The Tauri host arrives after Rust/Cargo are installed (see master plan Phase 4).
+      </p>
+      <div class="status">
+        <p><strong>Setup status: incomplete for Tauri.</strong></p>
+        <p>
+          Run <code>.\tools\bootstrap.ps1</code> then <code>.\tools\doctor.ps1</code> from the repo
+          root. The doctor reports FFmpeg, encoders, disk, speech dependency presence, and whether
+          Rust is available. No features are simulated here.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>
