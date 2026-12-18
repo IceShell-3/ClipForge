@@ -1,31 +1,30 @@
 # ClipForge AI — Status (master plan)
 
-**Branch:** `feat/phase-8-desktop-entitlement` (PR #4)  
+**Branch:** `main`  
 **Updated:** 2026-12-18
 
-## Current phase
+## Current
 
-Phase 8 engineering for **local premium + Stripe TEST sandbox** is complete on this PR.  
-Awaiting: founder `sk_test_` keys, pilot CSV collection (A11), and a later **live-charge** launch approval.
+PR [#4](https://github.com/IceShell-3/ClipForge/pull/4) **merged**. Local `main` synced.
 
-## Stripe TEST
+### Stripe TEST
 
-- Checkout + redeem (desktop Plan panel)
-- Optional local webhook: `python -m clipforge billing webhook-test`
-- Env helper: `tools/load-stripe-env.ps1`
-- Example env: `docs/stripe-test.env.example`
-- `sk_live_` refused
+- `engine/.env` created from `docs/stripe-test.env.example` (**placeholders** — replace with Dashboard `sk_test_` + `price_`)
+- `pip install -e ".[billing]"` done in engine venv
+- Checkout will stay `NOT_CONFIGURED` until placeholders are replaced
 
-## Pilot
+### Pilot
 
-```powershell
-.\tools\pilot-metrics.ps1 -CsvPath .\docs\fixtures\pilot-sample.csv
-.\tools\pilot-metrics.ps1 -CsvPath .\docs\metrics-template.csv
-```
+- Sample rollup: `docs/fixtures/pilot-sample.csv` → A11 **NOT_VERIFIED** (3 synthetic rows)
+- Real pilot: follow [PILOT.md](PILOT.md) with owned footage; append rows to metrics CSV; run `.\tools\pilot-metrics.ps1`
 
-## Next (human)
+### Doctor (this machine)
 
-1. Merge PR #4 when ready  
-2. Add real `engine/.env` test keys (never commit)  
-3. Run private pilot; fill metrics  
-4. Only then approve live Stripe / public download  
+- ffmpeg/ffprobe + NVENC encode **PASS**
+- Speech deps missing; Rust stubs may need `tools\use-rust-toolchain.ps1` on PATH for Tauri
+
+## Blocked on you
+
+1. Edit `engine/.env` with real Stripe **test** secret + price (never commit)  
+2. Run private pilot sessions and fill metrics  
+3. Separate approval for **live** charges / public download  

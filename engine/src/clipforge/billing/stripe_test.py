@@ -55,16 +55,23 @@ def _cancel_url() -> str:
     return (os.environ.get("STRIPE_CANCEL_URL") or "http://127.0.0.1:4173/?stripe=cancel").strip()
 
 
+def _looks_like_placeholder(value: str) -> bool:
+    low = value.lower()
+    return (not value) or ("replace_me" in low) or low.endswith("_replace") or low == "whsec_replace_me"
+
+
 def stripe_test_status() -> dict[str, Any]:
     key = _secret()
     price = _price_id()
-    configured = bool(key and price)
     live_key = key.startswith("sk_live_")
     test_key = key.startswith("sk_test_")
+    placeholders = _looks_like_placeholder(key) or _looks_like_placeholder(price)
+    configured = bool(key and price) and test_key and not live_key and not placeholders
     return {
-        "configured": configured and test_key and not live_key,
+        "configured": configured,
         "hasSecretKey": bool(key),
         "hasPriceId": bool(price),
+        "placeholders": placeholders,
         "testKey": test_key,
         "liveKeyRejected": live_key,
         "sdkInstalled": _sdk_installed(),
@@ -97,9 +104,19 @@ def _require_test_client():
         )
     if not key.startswith("sk_test_"):
         raise StripeTestError("STRIPE_SECRET_KEY must start with sk_test_.", code="ACCESS_DENIED")
+    if _looks_like_placeholder(key):
+        raise StripeTestError(
+            "STRIPE_SECRET_KEY is still a placeholder. Paste a real sk_test_ key from Stripe Dashboard.",
+            code="NOT_CONFIGURED",
+        )
     price = _price_id()
     if not price:
         raise StripeTestError("STRIPE_PRICE_ID is not set.", code="NOT_CONFIGURED")
+    if _looks_like_placeholder(price):
+        raise StripeTestError(
+            "STRIPE_PRICE_ID is still a placeholder. Paste a real price_ id from Stripe Dashboard.",
+            code="NOT_CONFIGURED",
+        )
     try:
         import stripe
     except ImportError as exc:

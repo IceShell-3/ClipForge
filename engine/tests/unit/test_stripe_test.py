@@ -28,6 +28,14 @@ def test_status_unconfigured(monkeypatch: pytest.MonkeyPatch):
     assert st["configured"] is False
 
 
+def test_placeholder_not_configured(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_replace_me")
+    monkeypatch.setenv("STRIPE_PRICE_ID", "price_replace_me")
+    st = stripe_test_status()
+    assert st["placeholders"] is True
+    assert st["configured"] is False
+
+
 def test_live_key_rejected(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_live_fake")
     monkeypatch.setenv("STRIPE_PRICE_ID", "price_x")
