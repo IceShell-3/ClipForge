@@ -93,6 +93,22 @@ export const desktopApi = {
   entitlementGet: () => invoke<EntitlementState>("entitlement_get"),
   entitlementActivateLocal: () => invoke<EntitlementState>("entitlement_activate_local"),
   entitlementClearLocal: () => invoke<EntitlementState>("entitlement_clear_local"),
+  entitlementStripeTestStatus: () =>
+    invoke<{
+      configured: boolean;
+      hasSecretKey: boolean;
+      hasPriceId: boolean;
+      testKey: boolean;
+      liveKeyRejected: boolean;
+      sdkInstalled: boolean;
+      note: string;
+    }>("entitlement_stripe_test_status"),
+  entitlementCreateStripeTestCheckout: () =>
+    invoke<{ sessionId: string; url: string; mode: string; liveCharges: boolean }>(
+      "entitlement_create_stripe_test_checkout"
+    ),
+  entitlementRedeemStripeTestSession: (sessionId: string) =>
+    invoke<EntitlementState>("entitlement_redeem_stripe_test_session", { sessionId }),
 };
 
 export function clipDurationMs(clip: EdlClip): number {

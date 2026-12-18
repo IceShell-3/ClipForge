@@ -34,6 +34,8 @@ export function App() {
   const [exportPreset, setExportPreset] = useState("1080p30");
   const [draftPreset, setDraftPreset] = useState("balanced_short");
   const [entitlement, setEntitlement] = useState<EntitlementState | null>(null);
+  const [stripeConfigured, setStripeConfigured] = useState(false);
+  const [stripeSessionId, setStripeSessionId] = useState("");
   const [lastExportPath, setLastExportPath] = useState<string | null>(null);
   const [playheadMs, setPlayheadMs] = useState(0);
 
@@ -85,6 +87,12 @@ export function App() {
           setEntitlement(await desktopApi.entitlementGet());
         } catch {
           setEntitlement(null);
+        }
+        try {
+          const st = await desktopApi.entitlementStripeTestStatus();
+          setStripeConfigured(Boolean(st.configured));
+        } catch {
+          setStripeConfigured(false);
         }
         await refresh();
         setStatus("Host connected.");
@@ -231,6 +239,38 @@ export function App() {
         setExportPreset("1080p30");
       }
       setStatus("Back to free plan (offline MVP unchanged).");
+      setStatusKind("ok");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+      setStatusKind("error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onStripeCheckout() {
+    setBusy(true);
+    try {
+      const session = await desktopApi.entitlementCreateStripeTestCheckout();
+      setStripeSessionId(session.sessionId);
+      window.open(session.url, "_blank", "noopener,noreferrer");
+      setStatus(`Stripe TEST checkout opened. After paying, redeem session ${session.sessionId}`);
+      setStatusKind("ok");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+      setStatusKind("error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onStripeRedeem() {
+    if (!stripeSessionId.trim()) return;
+    setBusy(true);
+    try {
+      const next = await desktopApi.entitlementRedeemStripeTestSession(stripeSessionId.trim());
+      setEntitlement(next);
+      setStatus("Stripe TEST session redeemed — premium_local active (not a live charge).");
       setStatusKind("ok");
     } catch (err) {
       setStatus(err instanceof Error ? err.message : String(err));
@@ -520,7 +560,7 @@ export function App() {
                 disabled={!tauri || busy}
                 onClick={() => void onActivatePremiumTest()}
               >
-                Activate premium test grant
+                Activate local test grant
               </button>
               <button
                 type="button"
@@ -530,8 +570,37 @@ export function App() {
               >
                 Clear grant
               </button>
+              <button
+                type="button"
+                disabled={!tauri || busy || !stripeConfigured}
+                onClick={() => void onStripeCheckout()}
+              >
+                Stripe TEST checkout
+              </button>
             </div>
-            <p className="status">Test grant only — not Stripe. Free import/edit/1080p always work offline.</p>
+            <div className="row">
+              <input
+                aria-label="Stripe test session id"
+                placeholder="cs_test_…"
+                value={stripeSessionId}
+                disabled={!tauri || busy}
+                onChange={(e) => setStripeSessionId(e.target.value)}
+              />
+              <button
+                type="button"
+                className="secondary"
+                disabled={!tauri || busy || !stripeSessionId.trim()}
+                onClick={() => void onStripeRedeem()}
+              >
+                Redeem Stripe TEST session
+              </button>
+            </div>
+            <p className="status">
+              {stripeConfigured
+                ? "Stripe TEST keys detected (sk_test_ only). Live keys are refused."
+                : "Stripe TEST not configured — see docs/stripe-test.env.example and docs/PHASE8_COSTS.md."}{" "}
+              Free import/edit/1080p always work offline.
+            </p>
           </section>
 
           <section className="panel">

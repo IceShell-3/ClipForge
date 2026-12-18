@@ -192,6 +192,31 @@ pub fn entitlement_clear_local(state: State<WorkerState>) -> Result<Value, Strin
 }
 
 #[tauri::command]
+pub fn entitlement_stripe_test_status(state: State<WorkerState>) -> Result<Value, String> {
+    with_worker(&state, |w| w.request("entitlement.stripeTestStatus", json!({})))
+}
+
+#[tauri::command]
+pub fn entitlement_create_stripe_test_checkout(state: State<WorkerState>) -> Result<Value, String> {
+    with_worker(&state, |w| {
+        w.request("entitlement.createStripeTestCheckout", json!({}))
+    })
+}
+
+#[tauri::command]
+pub fn entitlement_redeem_stripe_test_session(
+    session_id: String,
+    state: State<WorkerState>,
+) -> Result<Value, String> {
+    with_worker(&state, |w| {
+        w.request(
+            "entitlement.redeemStripeTestSession",
+            json!({ "sessionId": session_id }),
+        )
+    })
+}
+
+#[tauri::command]
 pub fn reveal_path(path: String) -> Result<(), String> {
     let p = PathBuf::from(&path);
     let folder = if p.is_file() {

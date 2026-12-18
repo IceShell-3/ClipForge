@@ -22,14 +22,24 @@ entitlement.activateLocal { "confirmation": "I_UNDERSTAND_TEST_ONLY" }
 
 Writes `entitlement.json` under the workspace. Not a payment receipt.
 
-## Stripe (documented, not provisioned)
+## Stripe TEST mode (scaffolded; you supply keys)
 
-If/when launch is approved:
+Engine helpers (refuse `sk_live_`):
 
-- Use Stripe **test mode** first: Checkout Session + Customer Portal + webhooks.
-- Verify signatures; idempotent webhook processing; store only `user_id`, customer id, subscription status, period end — never card data, media, paths, or EDL.
-- Hosted tables stay minimal (see MASTER_PLAN §4.3).
-- Approximate costs (verify on Stripe’s current pricing page before launch): percentage + fixed fee per successful charge; webhook/hosting on a small always-on endpoint; no ClipForge cloud GPU.
+- `entitlement.stripeTestStatus`
+- `entitlement.createStripeTestCheckout`
+- `entitlement.redeemStripeTestSession` (`cs_test_…` after `payment_status=paid`)
+
+Setup on founder PC:
+
+1. Create a Stripe account → **Test mode** → API keys → `sk_test_…`
+2. Create a one-time Price → copy `price_…`
+3. Copy [stripe-test.env.example](stripe-test.env.example) values into a local `engine/.env` (gitignored)
+4. `Set-Location engine; .\.venv\Scripts\pip.exe install -e ".[billing]"`
+5. Restart desktop host so the worker inherits env (or export vars in the shell before `tauri dev`)
+6. Desktop **Plan** panel: Stripe TEST checkout → pay with Stripe test card → redeem `cs_test_…`
+
+**Live charges / `sk_live_`:** still refused until a separate launch approval. Webhooks/Customer Portal hosted service is not provisioned yet (checkout+redeem is enough for sandbox lifecycle on a single machine).
 
 ## Decline list
 

@@ -5,8 +5,10 @@ mod worker;
 
 use commands::{
     activate_edl, apply_edl_op, create_project, doctor, entitlement_activate_local,
-    entitlement_clear_local, entitlement_get, get_edl, list_projects, pick_and_import,
-    pick_and_render, resolve_python_and_repo, reveal_path, start_analysis, start_draft,
+    entitlement_clear_local, entitlement_create_stripe_test_checkout, entitlement_get,
+    entitlement_redeem_stripe_test_session, entitlement_stripe_test_status, get_edl,
+    list_projects, pick_and_import, pick_and_render, resolve_python_and_repo, reveal_path,
+    start_analysis, start_draft,
 };
 use std::sync::Mutex;
 use tauri::Manager;
@@ -41,7 +43,10 @@ fn main() {
             reveal_path,
             entitlement_get,
             entitlement_activate_local,
-            entitlement_clear_local
+            entitlement_clear_local,
+            entitlement_stripe_test_status,
+            entitlement_create_stripe_test_checkout,
+            entitlement_redeem_stripe_test_session
         ])
         .run(tauri::generate_context!())
         .expect("error while running ClipForge desktop");
