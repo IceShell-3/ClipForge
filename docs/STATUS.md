@@ -7,60 +7,48 @@
 
 ## Current phase
 
-Phase 1 — Media import and deterministic export (**implementation complete; awaiting acceptance before Phase 2**).
+Phase 2 — Local analysis engine (**implementation complete; awaiting acceptance before Phase 3**).
 
-Phase 0 — Foundation (**accepted** 2026-12-18).
+- Phase 1 — Media import/export (**accepted** 2026-12-18)
+- Phase 0 — Foundation (**accepted** 2026-12-18)
 
-## Phase 1 completed
+## Phase 2 completed
 
-- SQLite workspace (`projects`, `assets`, `jobs`, `edl_revisions`, `exports`) with migration `001_phase1`.
-- Local `.mp4`/`.mkv` import via FFprobe; fingerprint; source never copied/mutated.
-- EDL v1 validation (no overlaps, in-range, schemaVersion 1) + revision commit.
-- Render: per-clip encode → concat copy → duration check → atomic `.partial.mp4` replace; cancel; disk preflight; output collision refused unless `--overwrite`.
-- CLI: `workspace init`, `project create`, `asset import`, `edl commit`, `render`, `job get|cancel`.
-- Contracts: `packages/contracts/schemas/edl.v1.json`.
-- Plan: `docs/superpowers/plans/2026-12-18-phase-1-media-import-export.md`.
+- Migration `002_analysis`: `analysis_runs`, `transcript_segments`, `feature_windows`, `registered_models`
+- Stages: audio RMS/peak (16 kHz mono pipe), vision (~1 fps gray 320×180), optional speech via registered local faster-whisper only
+- 2s feature windows with robust audio norms + missing flags
+- Cache reuse on identical fingerprint + config hash; speech flag changes config
+- CLI: `analysis start|get`, `model register --path` (no download)
+- Plan: `docs/superpowers/plans/2026-12-18-phase-2-local-analysis.md`
 
 ## Commands and evidence
 
 ```powershell
-.\tools\bootstrap.ps1   # already done for Phase 0
-
 Set-Location engine
 .\.venv\Scripts\python.exe -m pytest
-# 17 passed in 4.81s
+# 20 passed in 5.52s
 Set-Location ..
-
-# CLI smoke (synthetic): workspace init → import → two-cut EDL → render
-# job status=succeeded, output file exists, expected duration ~1100ms (got 1121ms)
 ```
 
 ## Acceptance
 
-| Gate | Check | Result |
-|---|---|---|
-| A1 | Doctor / tiny encode | **PASS** (Phase 0) |
-| A2 | Supported MP4 import; unsupported/URL rejected; source hash unchanged | **PASS** (integration tests) |
-| A5 | Render valid MP4; no watermark; duration tolerance | **PASS** (synthetic two-cut + CLI smoke; NVENC/libx264 path) |
-| CPU fallback | libx264 usable | **PASS** (doctor lists it; encode prefers NVENC when available) |
-| Cancel | No final output on cancel | **PASS** |
-| Output collision | Fails without overwrite | **PASS** |
-| Unicode path import | **PASS** |
-| Silent (no-audio) source | **PASS** (video-only export) |
-| VFR dedicated sync fixture | **NOT VERIFIED** |
-| Owned gameplay cut | **NOT VERIFIED** (no owned recording exercised this session) |
-| Legacy studio untouched | **PASS** |
+| Gate | Result |
+|---|---|
+| Non-speech features without model | **PASS** |
+| Silent source → missing_audio, vision present | **PASS** |
+| Tone fixture → audio energy | **PASS** |
+| Cache hit on repeat analysis | **PASS** |
+| Speech requested without model still completes | **PASS** (`missing_speech`) |
+| No auto model download | **PASS** (register local dir only) |
+| A10 60-minute founder benchmark | **NOT VERIFIED** (no owned long recording run) |
+| Real faster-whisper transcription | **NOT VERIFIED** (package/model not installed on this host) |
 
-## Codec gaps
+## Blockers before Phase 3
 
-See `engine/README.md`: Phase 1 accepts local MP4/MKV only; HEVC/VP9/HDR not claimed; captions not rendered; VFR not specially fixture-tested.
+None for draft planner work.
 
-## Blockers before Phase 2
-
-None for starting local analysis work.
-
-Deferred: Rust/Tauri (Phase 4); speech models (Phase 2); FFmpeg redistribute review; owned-gameplay benchmark when you provide a path.
+Deferred: install/register a local whisper model when you want speech timestamps; run a 60-minute owned file for A10 numbers.
 
 ## Next smallest task
 
-After you accept Phase 1: Phase 2 — bounded local feature extraction (audio RMS, optional faster-whisper with explicit install, motion/scene), immutable analysis runs. No LLM.
+After Phase 2 acceptance: Phase 3 — deterministic draft planner, revisions/edit ops, caption mapping/SRT.

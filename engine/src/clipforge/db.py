@@ -15,11 +15,14 @@ def connect(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+_MIGRATION_FILES = {
+    1: "001_phase1.sql",
+    2: "002_analysis.sql",
+}
+
+
 def _migration_sql(version: int) -> str:
-    name = f"{version:03d}_phase1.sql" if version == 1 else f"{version:03d}.sql"
-    # Phase 1 only ships 001_phase1.sql
-    if version == 1:
-        name = "001_phase1.sql"
+    name = _MIGRATION_FILES[version]
     root = resources.files("clipforge").joinpath("migrations")
     return root.joinpath(name).read_text(encoding="utf-8")
 
@@ -35,7 +38,7 @@ def migrate(conn: sqlite3.Connection) -> int:
     )
     row = conn.execute("SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations").fetchone()
     current = int(row["v"])
-    target = 1
+    target = max(_MIGRATION_FILES)
     applied = 0
     for version in range(current + 1, target + 1):
         sql = _migration_sql(version)

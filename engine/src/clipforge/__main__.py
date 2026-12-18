@@ -12,6 +12,13 @@ from clipforge.doctor import format_doctor_text, run_doctor, write_doctor_report
 from clipforge.media.ffmpeg import detect_binary
 from clipforge.media.fixtures import write_synthetic_color_clip
 from clipforge.media.render import RenderError, render_revision
+from clipforge.analysis.pipeline import (
+    get_analysis_run,
+    list_feature_windows,
+    list_transcript_segments,
+    start_analysis,
+)
+from clipforge.analysis.speech import register_local_model
 from clipforge.projects import (
     ProjectError,
     commit_edl_file,
@@ -74,6 +81,28 @@ def build_parser() -> argparse.ArgumentParser:
     job_get.add_argument("--job-id", required=True)
     job_cancel = job_sub.add_parser("cancel", help="Request job cancellation")
     job_cancel.add_argument("--job-id", required=True)
+
+    analysis = sub.add_parser("analysis", help="Local analysis commands")
+    analysis_sub = analysis.add_subparsers(dest="analysis_command", required=True)
+    a_start = analysis_sub.add_parser("start", help="Run or reuse local feature analysis")
+    a_start.add_argument("--project-id", required=True)
+    a_start.add_argument(
+        "--speech",
+        action="store_true",
+        help="Attempt speech if a local model is registered and faster-whisper is installed",
+    )
+    a_get = analysis_sub.add_parser("get", help="Show analysis run windows/transcript summary")
+    a_get.add_argument("--run-id", required=True)
+
+    model = sub.add_parser("model", help="Local model registry (no download)")
+    model_sub = model.add_subparsers(dest="model_command", required=True)
+    m_reg = model_sub.add_parser(
+        "register",
+        help="Register an already-downloaded local faster-whisper model directory",
+    )
+    m_reg.add_argument("--kind", default="faster-whisper")
+    m_reg.add_argument("--revision", required=True)
+    m_reg.add_argument("--path", required=True)
 
     return parser
 
@@ -204,7 +233,49 @@ def main(argv: list[str] | None = None) -> int:
             conn.close()
             return 0
 
-    except (ProjectError, RenderError) as exc:
+        if args.command == "analysis" and args.analysis_command == "start":
+            conn = _open_db(settings)
+            result = start_analysis(conn, settings, args.project_id, speech=args.speech)
+            print(json.dumps(result, indent=2))
+            conn.close()
+            return 0
+
+        if args.command == "analysis" and args.analysis_command == "get":
+            conn = _open_db(settings)
+            run = get_analysis_run(conn, args.run_id)
+            windows = list_feature_windows(conn, args.run_id)
+            transcript = list_transcript_segments(conn, args.run_id)
+            print(
+                json.dumps(
+                    {
+                        "id": run["id"],
+                        "status": run["status"],
+                        "config_hash": run["config_hash"],
+                        "feature_schema_version": run["feature_schema_version"],
+                        "window_count": len(windows),
+                        "transcript_count": len(transcript),
+                        "windows_preview": windows[:5],
+                        "transcript_preview": transcript[:5],
+                    },
+                    indent=2,
+                )
+            )
+            conn.close()
+            return 0
+
+        if args.command == "model" and args.model_command == "register":
+            conn = _open_db(settings)
+            model_id = register_local_model(
+                conn,
+                kind=args.kind,
+                revision=args.revision,
+                local_path=Path(args.path),
+            )
+            print(model_id)
+            conn.close()
+            return 0
+
+    except (ProjectError, RenderError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
 

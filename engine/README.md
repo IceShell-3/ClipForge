@@ -3,7 +3,8 @@
 Local Python media engine for the master-plan architecture (`docs/MASTER_PLAN.md`).
 
 Phase 0: `doctor`, synthetic fixtures.  
-Phase 1: SQLite workspace, local MP4/MKV import (read-only), EDL v1 commit, deterministic render.
+Phase 1: SQLite workspace, local MP4/MKV import (read-only), EDL v1 commit, deterministic render.  
+Phase 2: local analysis (audio/vision windows; optional speech if you register a local model — never auto-downloaded).
 
 ```powershell
 # From repository root after .\tools\bootstrap.ps1
@@ -14,6 +15,11 @@ Phase 1: SQLite workspace, local MP4/MKV import (read-only), EDL v1 commit, dete
 .\engine\.venv\Scripts\python.exe -m clipforge asset import --project-id <id> --path C:\path\video.mp4
 .\engine\.venv\Scripts\python.exe -m clipforge edl commit --project-id <id> --edl .\manual.json
 .\engine\.venv\Scripts\python.exe -m clipforge render --project-id <id> --revision 1 --preset 1080p30 --output .\out.mp4
+.\engine\.venv\Scripts\python.exe -m clipforge analysis start --project-id <id>
+.\engine\.venv\Scripts\python.exe -m clipforge analysis get --run-id <run>
+# Optional speech (local dir you already downloaded — no network fetch):
+# .\engine\.venv\Scripts\python.exe -m clipforge model register --revision small --path C:\models\whisper-small
+# .\engine\.venv\Scripts\python.exe -m clipforge analysis start --project-id <id> --speech
 .\engine\.venv\Scripts\python.exe -m pytest
 ```
 

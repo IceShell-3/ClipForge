@@ -10,7 +10,7 @@ def test_migrate_and_create_project(tmp_path: Path):
     db = tmp_path / "projects.db"
     conn = connect(db)
     applied = migrate(conn)
-    assert applied == 1
+    assert applied == 2
     assert migrate(conn) == 0
     project_id = create_project(conn, "Demo")
     row = get_project(conn, project_id)
