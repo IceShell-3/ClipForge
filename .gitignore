@@ -59,3 +59,4 @@ engine/.cache/
 engine/tmp/
 engine/**/*.egg-info/
 apps/**/target/
+apps/desktop/dist/

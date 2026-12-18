@@ -5,7 +5,8 @@ Local Python media engine for the master-plan architecture (`docs/MASTER_PLAN.md
 Phase 0: `doctor`, synthetic fixtures.  
 Phase 1: SQLite workspace, local MP4/MKV import (read-only), EDL v1 commit, deterministic render.  
 Phase 2: local analysis (audio/vision windows; optional speech if you register a local model — never auto-downloaded).  
-Phase 3: deterministic draft planner, EDL edit ops, caption→timeline mapping + SRT (no burn-in yet).
+Phase 3: deterministic draft planner, EDL edit ops, caption→timeline mapping + SRT (no burn-in yet).  
+Phase 4: `python -m clipforge worker` NDJSON stdio protocol; Tauri host under `apps/desktop` (build needs working Rust).
 
 ```powershell
 # From repository root after .\tools\bootstrap.ps1

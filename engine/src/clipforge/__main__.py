@@ -61,6 +61,10 @@ def build_parser() -> argparse.ArgumentParser:
     fixture.add_argument("--duration", type=float, default=1.0)
 
     sub.add_parser("protocol-version", help="Print the host/worker protocol version")
+    sub.add_parser(
+        "worker",
+        help="Run the private host↔worker NDJSON protocol on stdin/stdout (Phase 4)",
+    )
 
     ws = sub.add_parser("workspace", help="Workspace helpers")
     ws_sub = ws.add_subparsers(dest="workspace_command", required=True)
@@ -219,6 +223,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "protocol-version":
             print(PROTOCOL_VERSION)
             return 0
+
+        if args.command == "worker":
+            from clipforge.worker import run_worker
+
+            return run_worker(settings=settings)
 
         if args.command == "workspace" and args.workspace_command == "init":
             conn = _open_db(settings)
