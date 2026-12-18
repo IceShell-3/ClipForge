@@ -20,6 +20,12 @@ from clipforge.editing.ops import (
     split_clip,
     trim_clip,
 )
+from clipforge.entitlement import (
+    EntitlementError,
+    activate_local_grant,
+    clear_local_grant,
+    load_entitlement,
+)
 from clipforge.media.render import RenderError, render_revision
 from clipforge.projects import (
     ProjectError,
@@ -167,6 +173,8 @@ class WorkerSession:
             return _err(req_id, code, str(exc))
         except EdlError as exc:
             return _err(req_id, "INVALID_INPUT", str(exc))
+        except EntitlementError as exc:
+            return _err(req_id, exc.code, str(exc))
         except RenderError as exc:
             return _err(req_id, exc.code, str(exc))
         except FileNotFoundError as exc:
@@ -257,6 +265,21 @@ class WorkerSession:
             )
             return result
 
+        if method == "entitlement.get":
+            return load_entitlement(self.settings).to_dict()
+
+        if method == "entitlement.activateLocal":
+            confirmation = str(params.get("confirmation") or "")
+            days = params.get("daysValid")
+            return activate_local_grant(
+                self.settings,
+                confirmation=confirmation,
+                days_valid=int(days) if days is not None else None,
+            ).to_dict()
+
+        if method == "entitlement.clearLocal":
+            return clear_local_grant(self.settings).to_dict()
+
         if method == "draft.start":
             project_id = str(params.get("projectId") or "")
             run_id = str(params.get("runId") or "")
@@ -270,6 +293,7 @@ class WorkerSession:
                 preset=preset,
                 target_min_ms=int(target_min) if target_min is not None else None,
                 target_max_ms=int(target_max) if target_max is not None else None,
+                settings=self.settings,
             )
 
         if method == "edl.get":

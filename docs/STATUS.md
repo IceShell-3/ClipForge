@@ -1,33 +1,40 @@
 # ClipForge AI — Status (master plan)
 
-**Branch:** `feat/private-alpha-packaging` (from `main` @ PR #2 merge)  
+**Branch:** `feat/private-alpha-packaging`  
 **Source of truth:** [MASTER_PLAN.md](MASTER_PLAN.md)  
 **Updated:** 2026-12-18
 
 ## Current phase
 
-Phases 0–7 **merged to `main`** via [PR #2](https://github.com/IceShell-3/ClipForge/pull/2).
+Phase 8 **scaffold** + pilot metrics (founder explicit paid-path approval).  
+**Live Stripe charges:** still **not** authorized — see [PHASE8_COSTS.md](PHASE8_COSTS.md) and [ADR/0003-phase-8-premium-local.md](ADR/0003-phase-8-premium-local.md).
 
-**Phase 8 (paid) deferred** — see [ADR/0002-phase-8-deferred.md](ADR/0002-phase-8-deferred.md). No payment work without founder WTP/cost approval.
+Phases 0–7 on `main` (PR #2). ADR 0002 superseded by ADR 0003.
 
-## Active work
+## Delivered this slice
 
-Private-alpha packaging + pilot loop (A11/A12 prep), not public release:
+### Pilot metrics
 
-- `tools/package-private-alpha.ps1` — unsigned desktop release binary + SHA-256 manifest
-- Pilot still uses [PILOT.md](PILOT.md) / [metrics-template.csv](metrics-template.csv)
+- [PILOT_METRICS.md](PILOT_METRICS.md), expanded [metrics-template.csv](metrics-template.csv)
+- `tools/pilot-metrics.ps1` — A11 directional rollup + WTP signal
+
+### Phase 8 (local premium)
+
+- Premium draft presets: `youtube_long`, `highlight_dense`
+- Premium export: `1440p30`
+- Free paths unchanged offline (`balanced*`, `720p30`/`1080p30`)
+- Worker: `entitlement.get` / `activateLocal` / `clearLocal` (test phrase `I_UNDERSTAND_TEST_ONLY`)
+- No payment SDK, no hosted accounts, no client secrets
 
 ## Open gates
 
 | Gate | Status |
 |---|---|
-| A10 long bench | NOT VERIFIED |
-| A11 pilot (10 testers) | NOT VERIFIED |
-| A12 public artifact | NOT VERIFIED / not approved |
-| Phase 8 | Deferred |
+| A11 pilot (≥10 testers) | NOT VERIFIED |
+| Phase 8 WTP evidence | NOT VERIFIED |
+| Live charges / Stripe provision | Blocked until launch approval |
+| A12 public download | Not approved |
 
 ## Next
 
-1. Run private package script on founder PC; keep artifacts off public CDN.  
-2. Run pilot checklist; fill metrics.  
-3. Only then consider Phase 8 with evidence.
+Collect pilot CSV rows → `pilot-metrics.ps1`. Only then consider Stripe test-mode provisioning / live launch approval.

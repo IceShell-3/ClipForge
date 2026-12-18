@@ -1,6 +1,6 @@
 # ADR 0002 — Phase 8 paid features deferred
 
-**Status:** Accepted  
+**Status:** Superseded by ADR 0003 (founder approved Phase 8 scaffold 2026-12-18)  
 **Date:** 2026-12-18
 
 ## Context

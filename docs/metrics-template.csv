@@ -1,2 +1,2 @@
-tester_id_anon,date,windows_version,gpu_class,clip_duration_min,analysis_min,export_min,export_ok,cancel_ok,source_unchanged,rough_cut_score_1_to_5,p0_defect,notes_no_paths
-t01,2026-12-18,Win11,,1,,,,,true,,,
+tester_id_anon,date,windows_version,gpu_class,clip_duration_min,analysis_min,export_min,export_ok,cancel_ok,source_unchanged,rough_cut_score_1_to_5,repeat_session,willing_to_pay_1_to_5,p0_defect,notes_no_paths
+t01,2026-12-18,Win11,,1,,,,,,,false,,,

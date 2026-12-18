@@ -357,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
                 preset=args.preset,
                 target_min_ms=args.target_min_ms,
                 target_max_ms=args.target_max_ms,
+                settings=settings,
             )
             print(json.dumps({k: result[k] for k in ("jobId", "revision", "clipCount", "warning")}, indent=2))
             conn.close()

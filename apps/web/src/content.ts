@@ -13,6 +13,7 @@ export const features = [
   "Optional on-device analysis and deterministic rough cut",
   "Editable timeline: split, trim, remove, restore, reorder, undo/redo",
   "Watermark-free 1080p export to a folder you choose",
+  "Optional premium (later): longer draft targets and 1440p — free offline MVP always works",
 ];
 
 export const requirements = [

@@ -25,6 +25,9 @@
             "edl.activate",
             "edl.applyOp",
             "grant.writeFile",
+            "entitlement.get",
+            "entitlement.activateLocal",
+            "entitlement.clearLocal",
             "job.get",
             "job.cancel",
             "render.start"

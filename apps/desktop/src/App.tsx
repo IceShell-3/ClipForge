@@ -656,8 +656,9 @@ function EditorPanel(props: {
               disabled={busy}
               onChange={(e) => onExportPreset(e.target.value)}
             >
-              <option value="1080p30">1080p30</option>
-              <option value="720p30">720p30</option>
+              <option value="1080p30">1080p30 (free)</option>
+              <option value="720p30">720p30 (free)</option>
+              <option value="1440p30">1440p30 (premium)</option>
             </select>
           </label>
           <button type="button" disabled={busy || revision == null} onClick={onExport}>
@@ -673,6 +674,10 @@ function EditorPanel(props: {
           </button>
         </div>
         {lastExportPath ? <p className="status">Last export: {lastExportPath}</p> : null}
+        <p className="status">
+          Premium presets need a local test entitlement (`entitlement.activateLocal`). Free 720p/1080p
+          always work offline.
+        </p>
       </section>
     </>
   );

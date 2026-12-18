@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from clipforge.config import EngineSettings
+from clipforge.entitlement import require_export_preset
 from clipforge.media.ffmpeg import detect_binary, detect_usable_encoders, run_safe_subprocess
 from clipforge.media.fingerprint import fingerprint_file
 from clipforge.media.probe import probe_media
@@ -25,6 +26,7 @@ from clipforge.util import new_id, utc_now_iso
 PRESETS: dict[str, dict[str, Any]] = {
     "1080p30": {"width": 1920, "height": 1080, "fps": 30, "video_bitrate": None},
     "720p30": {"width": 1280, "height": 720, "fps": 30, "video_bitrate": None},
+    "1440p30": {"width": 2560, "height": 1440, "fps": 30, "video_bitrate": None},
 }
 
 
@@ -227,6 +229,7 @@ def render_revision(
         raise ProjectError("Import an asset before rendering.")
     if preset_name not in PRESETS:
         raise ProjectError(f"Unknown preset: {preset_name}")
+    require_export_preset(settings, preset_name)
     preset = PRESETS[preset_name]
     edl = get_edl(conn, project_id, revision)
     source = Path(asset["source_path"])
