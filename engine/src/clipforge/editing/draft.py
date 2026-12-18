@@ -7,6 +7,8 @@ from typing import Any
 from clipforge.analysis.pipeline import get_analysis_run, list_feature_windows, list_transcript_segments
 from clipforge.editing.captions import cues_from_transcript
 from clipforge.editing.select import build_candidates, plan_draft
+from clipforge.config import EngineSettings
+from clipforge.entitlement import require_draft_preset
 from clipforge.projects import (
     ProjectError,
     cas_job_status,
@@ -22,6 +24,9 @@ PRESETS = {
     "balanced": {"min_ms": 600_000, "max_ms": 1_500_000, "preferred_ms": 900_000},
     # Short targets for synthetic fixtures / tests
     "balanced_short": {"min_ms": 1_000, "max_ms": 10_000, "preferred_ms": 4_000},
+    # Premium (entitlement-gated): longer YouTube-oriented and denser highlight budgets
+    "youtube_long": {"min_ms": 900_000, "max_ms": 2_400_000, "preferred_ms": 1_500_000},
+    "highlight_dense": {"min_ms": 180_000, "max_ms": 600_000, "preferred_ms": 360_000},
 }
 
 
@@ -33,8 +38,10 @@ def create_draft(
     preset: str = "balanced",
     target_min_ms: int | None = None,
     target_max_ms: int | None = None,
+    settings: EngineSettings | None = None,
 ) -> dict[str, Any]:
     get_project(conn, project_id)
+    require_draft_preset(settings or EngineSettings.load(), preset)
     asset = get_asset_for_project(conn, project_id)
     if asset is None:
         raise ProjectError("Import an asset before drafting.")

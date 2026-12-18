@@ -18,7 +18,15 @@ Use owned gameplay / personal footage only. Do not upload tester media to third 
 
 ## Feedback (anonymized)
 
-Fill one row in [metrics-template.csv](metrics-template.csv). No filenames, usernames, or transcript text.
+Fill one row in [metrics-template.csv](metrics-template.csv). No filenames, usernames, or transcript text. Optional `willing_to_pay_1_to_5` informs Phase 8 review only.
+
+Roll up with:
+
+```powershell
+.\tools\pilot-metrics.ps1 -CsvPath .\docs\metrics-template.csv
+```
+
+See [PILOT_METRICS.md](PILOT_METRICS.md).
 
 ## Pass criteria (directional)
 

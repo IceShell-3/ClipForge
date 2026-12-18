@@ -1,47 +1,40 @@
 # ClipForge AI — Status (master plan)
 
-**Branch:** `feat/phase-0-foundation`  
+**Branch:** `feat/private-alpha-packaging`  
 **Source of truth:** [MASTER_PLAN.md](MASTER_PLAN.md)  
-**Architecture decision:** [ADR/0001-parallel-legacy-studio.md](ADR/0001-parallel-legacy-studio.md)  
 **Updated:** 2026-12-18
 
 ## Current phase
 
-Phase 7 — Real website (**complete for this session**). Stop before Phase 8.
+Phase 8 **scaffold** + pilot metrics (founder explicit paid-path approval).  
+**Live Stripe charges:** still **not** authorized — see [PHASE8_COSTS.md](PHASE8_COSTS.md) and [ADR/0003-phase-8-premium-local.md](ADR/0003-phase-8-premium-local.md).
 
-- Phase 6 **accepted** 2026-12-18 · Phase 5–0 accepted
+Phases 0–7 on `main` (PR #2). ADR 0002 superseded by ADR 0003.
 
-## Phase 7 deliverables
+## Delivered this slice
 
-- Spec: `docs/superpowers/specs/2026-12-18-phase-7-website-design.md` (approved)
-- Plan: `docs/superpowers/plans/2026-12-18-phase-7-website.md`
-- Static site: `apps/web` (Vite + React)
-  - Honest private-alpha download (no fake binary)
-  - Mailto-only feedback (`feedback@clipforge.local` placeholder)
-  - Requirements, install overview, privacy, limitations, checksum placeholders
-  - Product layout illustration (labeled; not a browser editor)
+### Pilot metrics
 
-### Evidence
+- [PILOT_METRICS.md](PILOT_METRICS.md), expanded [metrics-template.csv](metrics-template.csv)
+- `tools/pilot-metrics.ps1` — A11 directional rollup + WTP signal
 
-```powershell
-Set-Location apps\web
-npm install
-npm run build
-# typecheck + vite build PASS
-```
+### Phase 8 (local premium)
 
-### Acceptance
+- Premium draft presets: `youtube_long`, `highlight_dense`
+- Premium export: `1440p30`
+- Free paths unchanged offline (`balanced*`, `720p30`/`1080p30`)
+- Worker: `entitlement.get` / `activateLocal` / `clearLocal` (test phrase `I_UNDERSTAND_TEST_ONLY`)
+- No payment SDK, no hosted accounts, no client secrets
 
-| Gate | Result |
+## Open gates
+
+| Gate | Status |
 |---|---|
-| Static marketing site builds | **PASS** |
-| No account / upload / billing / fake social proof | **PASS** |
-| Download honesty (not published) | **PASS** |
-| Mailto feedback | **PASS** (placeholder address) |
-| A11 pilot metrics (10 testers / export success) | **NOT VERIFIED** |
-| A12 public artifact + checksum match | **NOT VERIFIED** (no public build) |
-| Live public deploy | **Not authorized** this session |
+| A11 pilot (≥10 testers) | NOT VERIFIED |
+| Phase 8 WTP evidence | NOT VERIFIED |
+| Live charges / Stripe provision | Blocked until launch approval |
+| A12 public download | Not approved |
 
 ## Next
 
-Phase 8 only after explicit approval (paid features). Until then: pilot, packaging, and replace mailto when a real inbox exists.
+Collect pilot CSV rows → `pilot-metrics.ps1`. Only then consider Stripe test-mode provisioning / live launch approval.
