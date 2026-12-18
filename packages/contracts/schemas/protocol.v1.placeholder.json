@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clipforge.local/schemas/protocol.v1.placeholder.json",
+  "title": "ClipForgeHostWorkerEnvelopeV1Placeholder",
+  "description": "Phase 0 placeholder. Full request/response/event schemas land with the worker IPC.",
+  "type": "object",
+  "required": ["v"],
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}

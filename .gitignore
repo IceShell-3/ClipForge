@@ -53,3 +53,9 @@ desktop.ini
 
 # Local brainstorm mockups (session keys live here)
 .superpowers/
+
+# Master-plan engine caches (fixtures / doctor probes)
+engine/.cache/
+engine/tmp/
+engine/**/*.egg-info/
+apps/**/target/

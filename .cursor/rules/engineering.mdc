@@ -1,0 +1,14 @@
+---
+description: ClipForge engineering constraints from the master plan
+alwaysApply: true
+---
+
+# ClipForge engineering
+
+- Treat `docs/MASTER_PLAN.md` as the product source of truth for P0 scope, security, and phase gates.
+- Legacy studio (`backend/`, `frontend/`, `desktop/`) stays intact unless an ADR says otherwise (`docs/ADR/0001-parallel-legacy-studio.md`).
+- Build one phase at a time. No analysis, billing, cloud, or timeline work during Phase 0.
+- Zero incremental paid services. No automatic model downloads.
+- Use safe subprocess argument arrays only. Validate paths. Keep source media read-only.
+- Do not fabricate test results. Label Windows/GPU checks `NOT VERIFIED` when not run.
+- Update `docs/STATUS.md` after verified milestones. Prefer ADRs over silent scope expansion.

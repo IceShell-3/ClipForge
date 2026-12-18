@@ -1,0 +1,9 @@
+{
+  "name": "@clipforge/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Versioned JSON Schema contracts for ClipForge host/worker IPC and EDL",
+  "files": [
+    "schemas"
+  ]
+}
