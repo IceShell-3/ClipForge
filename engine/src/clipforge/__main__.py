@@ -175,6 +175,14 @@ def build_parser() -> argparse.ArgumentParser:
     billing = sub.add_parser("billing", help="Stripe TEST-mode helpers (no live keys)")
     billing_sub = billing.add_subparsers(dest="billing_command", required=True)
     billing_sub.add_parser("stripe-status", help="Show Stripe TEST configuration status")
+    billing_sub.add_parser(
+        "stripe-verify",
+        help="Verify TEST price metadata ($15/mo Creator) without printing secrets",
+    )
+    billing_sub.add_parser(
+        "stripe-checkout",
+        help="Create a Stripe TEST Checkout Session (subscription or payment; no live keys)",
+    )
     wh = billing_sub.add_parser(
         "webhook-test",
         help="Listen for Stripe TEST webhooks on 127.0.0.1 (requires STRIPE_WEBHOOK_SECRET)",
@@ -472,6 +480,20 @@ def main(argv: list[str] | None = None) -> int:
             from clipforge.billing.stripe_test import stripe_test_status
 
             print(json.dumps(stripe_test_status(), indent=2))
+            return 0
+
+        if args.command == "billing" and args.billing_command == "stripe-verify":
+            from clipforge.billing.stripe_test import inspect_test_price
+
+            print(json.dumps(inspect_test_price(), indent=2))
+            return 0
+
+        if args.command == "billing" and args.billing_command == "stripe-checkout":
+            from clipforge.billing.stripe_test import create_test_checkout_session
+
+            out = create_test_checkout_session()
+            # Print session id + url for TEST checkout only; never print API keys.
+            print(json.dumps(out, indent=2))
             return 0
 
         if args.command == "billing" and args.billing_command == "webhook-test":
