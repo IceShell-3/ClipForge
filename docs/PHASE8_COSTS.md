@@ -37,9 +37,13 @@ Setup on founder PC:
 3. Copy [stripe-test.env.example](stripe-test.env.example) values into a local `engine/.env` (gitignored)
 4. `Set-Location engine; .\.venv\Scripts\pip.exe install -e ".[billing]"`
 5. Restart desktop host so the worker inherits env (or export vars in the shell before `tauri dev`)
-6. Desktop **Plan** panel: Stripe TEST checkout → pay with Stripe test card → redeem `cs_test_…`
+6. `.\tools\load-stripe-env.ps1` (loads `engine\.env` if present)
+7. `pip install -e ".[billing]"` then desktop **Plan** panel: Stripe TEST checkout → pay with test card → redeem `cs_test_…`
+8. Optional webhook auto-grant:
+   - Terminal A: `stripe listen --forward-to http://127.0.0.1:8787/webhook` (copy `whsec_…` into env)
+   - Terminal B: `.\tools\load-stripe-env.ps1`; `python -m clipforge billing webhook-test`
 
-**Live charges / `sk_live_`:** still refused until a separate launch approval. Webhooks/Customer Portal hosted service is not provisioned yet (checkout+redeem is enough for sandbox lifecycle on a single machine).
+**Live charges / `sk_live_`:** still refused until a separate launch approval.
 
 ## Decline list
 
