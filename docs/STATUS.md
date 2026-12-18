@@ -7,76 +7,60 @@
 
 ## Current phase
 
-Phase 0 — Foundation and capability check (**implementation complete; awaiting your acceptance before Phase 1**).
+Phase 1 — Media import and deterministic export (**implementation complete; awaiting acceptance before Phase 2**).
 
-## Completed
+Phase 0 — Foundation (**accepted** 2026-12-18).
 
-- Promoted plan to `docs/MASTER_PLAN.md`.
-- Parallel layout beside legacy studio (`engine/`, `tools/`, `packages/contracts/`, `apps/desktop-placeholder/`).
-- `tools/bootstrap.ps1`, `tools/doctor.ps1`.
-- Engine CLI: `doctor`, `fixture`, `protocol-version`.
-- Unit tests (path escape, missing ffmpeg, live doctor encode, synthetic fixture).
-- Governance: `AGENTS.md`, `.cursor/rules/engineering.mdc`, `.cursorignore`, `docs/LICENSES.md`, `docs/ADR/0001-…`.
-- Encoder probe uses 320×240 so NVENC accepts the frame (64×64 failed NVIDIA min dimension).
+## Phase 1 completed
+
+- SQLite workspace (`projects`, `assets`, `jobs`, `edl_revisions`, `exports`) with migration `001_phase1`.
+- Local `.mp4`/`.mkv` import via FFprobe; fingerprint; source never copied/mutated.
+- EDL v1 validation (no overlaps, in-range, schemaVersion 1) + revision commit.
+- Render: per-clip encode → concat copy → duration check → atomic `.partial.mp4` replace; cancel; disk preflight; output collision refused unless `--overwrite`.
+- CLI: `workspace init`, `project create`, `asset import`, `edl commit`, `render`, `job get|cancel`.
+- Contracts: `packages/contracts/schemas/edl.v1.json`.
+- Plan: `docs/superpowers/plans/2026-12-18-phase-1-media-import-export.md`.
 
 ## Commands and evidence
 
 ```powershell
-.\tools\bootstrap.ps1
-# Engine venv ready (exit 0)
-
-.\tools\doctor.ps1
-# Overall: PASS
-# ffmpeg/ffprobe: yes (WinGet Links)
-# Usable encoders: h264_nvenc, h264_amf, libx264
-# Tiny encode: PASS via h264_nvenc
-# Warnings: RUST_MISSING, SPEECH_DEPS_MISSING
-# Network required for doctor: no
+.\tools\bootstrap.ps1   # already done for Phase 0
 
 Set-Location engine
 .\.venv\Scripts\python.exe -m pytest
-# ......  6 passed in 0.61s
+# 17 passed in 4.81s
 Set-Location ..
+
+# CLI smoke (synthetic): workspace init → import → two-cut EDL → render
+# job status=succeeded, output file exists, expected duration ~1100ms (got 1121ms)
 ```
 
-JSON report path: `engine/.cache/doctor/last-report.json` (gitignored).
+## Acceptance
 
-## Acceptance (A1 baseline)
+| Gate | Check | Result |
+|---|---|---|
+| A1 | Doctor / tiny encode | **PASS** (Phase 0) |
+| A2 | Supported MP4 import; unsupported/URL rejected; source hash unchanged | **PASS** (integration tests) |
+| A5 | Render valid MP4; no watermark; duration tolerance | **PASS** (synthetic two-cut + CLI smoke; NVENC/libx264 path) |
+| CPU fallback | libx264 usable | **PASS** (doctor lists it; encode prefers NVENC when available) |
+| Cancel | No final output on cancel | **PASS** |
+| Output collision | Fails without overwrite | **PASS** |
+| Unicode path import | **PASS** |
+| Silent (no-audio) source | **PASS** (video-only export) |
+| VFR dedicated sync fixture | **NOT VERIFIED** |
+| Owned gameplay cut | **NOT VERIFIED** (no owned recording exercised this session) |
+| Legacy studio untouched | **PASS** |
 
-| Check | Result |
-|---|---|
-| Doctor detects missing tool | **PASS** — `test_doctor_reports_missing_ffmpeg` |
-| Doctor detects installed tool + tiny encode | **PASS** — live doctor via `h264_nvenc`; test `test_doctor_detects_installed_ffmpeg_when_present` |
-| CPU fallback path exists | **PASS** — `libx264` listed in usable encoders |
-| Tests pass | **PASS** — 6/6 engine unit tests |
-| Private data ignored by Git | **PASS** — `data/`, media globs, `engine/.cache/` |
-| Doctor requires no network | **PASS** |
-| Tauri / Rust desktop host | **NOT VERIFIED** — Rust/Cargo absent; placeholder HTML only |
-| Speech models | **NOT VERIFIED** — deps missing; no auto-download (by design) |
+## Codec gaps
 
-## Changed files (this phase)
+See `engine/README.md`: Phase 1 accepts local MP4/MKV only; HEVC/VP9/HDR not claimed; captions not rendered; VFR not specially fixture-tested.
 
-- `docs/MASTER_PLAN.md`, `docs/STATUS.md`, `docs/ADR/0001-parallel-legacy-studio.md`, `docs/LICENSES.md`
-- `docs/superpowers/plans/2026-12-18-phase-0-foundation.md`
-- `AGENTS.md`, `.cursor/rules/engineering.mdc`, `.cursorignore`, `.gitignore`, `README.md`
-- `tools/bootstrap.ps1`, `tools/doctor.ps1`
-- `engine/**` (package, doctor, ffmpeg helpers, fixtures, tests)
-- `packages/contracts/**`
-- `apps/desktop-placeholder/**`
+## Blockers before Phase 2
 
-Legacy `backend/`, `frontend/`, `desktop/`, `scripts/` were **not** modified.
+None for starting local analysis work.
 
-## Blockers before Phase 1
-
-None that block Phase 1 CLI media import/render work.
-
-Deferred (not Phase 0 blockers):
-
-1. Install Rust/MSVC toolchain before Phase 4 Tauri host.
-2. Explicit speech model install path later (Phase 2); never auto-download in doctor.
-3. License/distribution review of the specific FFmpeg “full” build before bundling (`docs/LICENSES.md`).
-4. Future ADR if/when the legacy FastAPI studio is migrated or retired.
+Deferred: Rust/Tauri (Phase 4); speech models (Phase 2); FFmpeg redistribute review; owned-gameplay benchmark when you provide a path.
 
 ## Next smallest task
 
-**Stop here.** After you accept Phase 0, Phase 1 is: SQLite migrations, FFprobe import, validated EDL v1, manual fixture cut render with atomic output — CLI only, no AI planner UI.
+After you accept Phase 1: Phase 2 — bounded local feature extraction (audio RMS, optional faster-whisper with explicit install, motion/scene), immutable analysis runs. No LLM.

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clipforge.local/schemas/edl.v1.json",
+  "title": "ClipForgeEdlV1",
+  "type": "object",
+  "required": ["schemaVersion", "projectId", "assetId", "sourceFingerprint", "clips"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "projectId": { "type": "string", "minLength": 1 },
+    "assetId": { "type": "string", "minLength": 1 },
+    "sourceFingerprint": { "type": "string", "minLength": 1 },
+    "analysisRunId": { "type": ["string", "null"] },
+    "preset": { "type": "string" },
+    "targetDurationMs": {
+      "type": "object",
+      "properties": {
+        "min": { "type": "integer", "minimum": 0 },
+        "max": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "clips": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "required": ["id", "sourceInMs", "sourceOutMs"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "sourceInMs": { "type": "integer", "minimum": 0 },
+          "sourceOutMs": { "type": "integer", "minimum": 1 },
+          "score": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "reasonCodes": { "type": "array", "items": { "type": "string" } },
+          "locked": { "type": "boolean" },
+          "gainDb": { "type": "number" }
+        }
+      }
+    },
+    "captions": { "type": ["object", "null"] },
+    "output": {
+      "type": "object",
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "fps": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "additionalProperties": false
+}
