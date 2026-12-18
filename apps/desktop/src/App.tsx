@@ -7,6 +7,7 @@ import {
   timelineDurationMs,
   type EdlClip,
   type EdlDocument,
+  type EntitlementState,
   type ProjectSummary,
 } from "./lib/tauri";
 
@@ -31,8 +32,12 @@ export function App() {
   const [undoStack, setUndoStack] = useState<number[]>([]);
   const [redoStack, setRedoStack] = useState<number[]>([]);
   const [exportPreset, setExportPreset] = useState("1080p30");
+  const [draftPreset, setDraftPreset] = useState("balanced_short");
+  const [entitlement, setEntitlement] = useState<EntitlementState | null>(null);
   const [lastExportPath, setLastExportPath] = useState<string | null>(null);
   const [playheadMs, setPlayheadMs] = useState(0);
+
+  const hasPremium = Boolean(entitlement?.features?.length);
 
   const durationMs = useMemo(() => timelineDurationMs(edl), [edl]);
   const selectedClip = useMemo(
@@ -76,6 +81,11 @@ export function App() {
             report.tiny_encode.ok ? report.tiny_encode.encoder : "fail"
           }; warnings=${report.warnings.length}`
         );
+        try {
+          setEntitlement(await desktopApi.entitlementGet());
+        } catch {
+          setEntitlement(null);
+        }
         await refresh();
         setStatus("Host connected.");
         setStatusKind("ok");
@@ -175,7 +185,7 @@ export function App() {
     if (!selected || !runId) return;
     setBusy(true);
     try {
-      const result = await desktopApi.startDraft(selected, runId, "balanced_short");
+      const result = await desktopApi.startDraft(selected, runId, draftPreset);
       setUndoStack([]);
       setRedoStack([]);
       await loadEdl(selected, result.revision);
@@ -183,8 +193,44 @@ export function App() {
       setStatus(
         result.warning
           ? `Draft r${result.revision} (${result.warning})`
-          : `Draft revision ${result.revision}`
+          : `Draft revision ${result.revision} (${draftPreset})`
       );
+      setStatusKind("ok");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+      setStatusKind("error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onActivatePremiumTest() {
+    setBusy(true);
+    try {
+      const next = await desktopApi.entitlementActivateLocal();
+      setEntitlement(next);
+      setStatus("Local premium test grant active (not a payment).");
+      setStatusKind("ok");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+      setStatusKind("error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onClearPremiumTest() {
+    setBusy(true);
+    try {
+      const next = await desktopApi.entitlementClearLocal();
+      setEntitlement(next);
+      if (draftPreset === "youtube_long" || draftPreset === "highlight_dense") {
+        setDraftPreset("balanced_short");
+      }
+      if (exportPreset === "1440p30") {
+        setExportPreset("1080p30");
+      }
+      setStatus("Back to free plan (offline MVP unchanged).");
       setStatusKind("ok");
     } catch (err) {
       setStatus(err instanceof Error ? err.message : String(err));
@@ -461,7 +507,55 @@ export function App() {
           </section>
 
           <section className="panel">
+            <h2>Plan</h2>
+            <p className="status">
+              {entitlement
+                ? `plan=${entitlement.plan}; features=${entitlement.features.join(",") || "(none)"}; source=${entitlement.source}`
+                : "plan=unknown"}
+            </p>
+            <div className="row">
+              <button
+                type="button"
+                className="secondary"
+                disabled={!tauri || busy}
+                onClick={() => void onActivatePremiumTest()}
+              >
+                Activate premium test grant
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={!tauri || busy || !hasPremium}
+                onClick={() => void onClearPremiumTest()}
+              >
+                Clear grant
+              </button>
+            </div>
+            <p className="status">Test grant only — not Stripe. Free import/edit/1080p always work offline.</p>
+          </section>
+
+          <section className="panel">
             <h2>Import · analyze · draft</h2>
+            <div className="row">
+              <label>
+                Draft preset{" "}
+                <select
+                  aria-label="Draft preset"
+                  value={draftPreset}
+                  disabled={!tauri || busy}
+                  onChange={(e) => setDraftPreset(e.target.value)}
+                >
+                  <option value="balanced_short">balanced_short (free)</option>
+                  <option value="balanced">balanced (free)</option>
+                  <option value="youtube_long" disabled={!hasPremium}>
+                    youtube_long (premium)
+                  </option>
+                  <option value="highlight_dense" disabled={!hasPremium}>
+                    highlight_dense (premium)
+                  </option>
+                </select>
+              </label>
+            </div>
             <div className="row">
               <button type="button" disabled={!tauri || busy || !selected} onClick={() => void onImport()}>
                 Import video…
@@ -497,6 +591,7 @@ export function App() {
           selectedClipId={selectedClipId}
           busy={busy}
           exportPreset={exportPreset}
+          hasPremium={hasPremium}
           lastExportPath={lastExportPath}
           onSelectClip={setSelectedClipId}
           onSplit={() => void onSplit()}
@@ -524,6 +619,7 @@ function EditorPanel(props: {
   selectedClipId: string | null;
   busy: boolean;
   exportPreset: string;
+  hasPremium: boolean;
   lastExportPath: string | null;
   onSelectClip: (id: string) => void;
   onSplit: () => void;
@@ -546,6 +642,7 @@ function EditorPanel(props: {
     selectedClipId,
     busy,
     exportPreset,
+    hasPremium,
     lastExportPath,
     onSelectClip,
     onSplit,
@@ -658,7 +755,9 @@ function EditorPanel(props: {
             >
               <option value="1080p30">1080p30 (free)</option>
               <option value="720p30">720p30 (free)</option>
-              <option value="1440p30">1440p30 (premium)</option>
+              <option value="1440p30" disabled={!hasPremium}>
+                1440p30 (premium)
+              </option>
             </select>
           </label>
           <button type="button" disabled={busy || revision == null} onClick={onExport}>

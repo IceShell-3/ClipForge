@@ -34,6 +34,20 @@ export type EdlView = {
   edl: EdlDocument;
 };
 
+export type EntitlementState = {
+  plan: string;
+  active: boolean;
+  source: string;
+  features: string[];
+  activatedAt: string | null;
+  expiresAt: string | null;
+  offlineGrace: boolean;
+  freeDraftPresets: string[];
+  premiumDraftPresets: string[];
+  freeExportPresets: string[];
+  premiumExportPresets: string[];
+};
+
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
   return tauriInvoke<T>(cmd, args);
@@ -76,6 +90,9 @@ export const desktopApi = {
       overwrite,
     }),
   revealPath: (path: string) => invoke<void>("reveal_path", { path }),
+  entitlementGet: () => invoke<EntitlementState>("entitlement_get"),
+  entitlementActivateLocal: () => invoke<EntitlementState>("entitlement_activate_local"),
+  entitlementClearLocal: () => invoke<EntitlementState>("entitlement_clear_local"),
 };
 
 export function clipDurationMs(clip: EdlClip): number {

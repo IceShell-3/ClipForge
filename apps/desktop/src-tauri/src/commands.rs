@@ -172,6 +172,26 @@ pub fn pick_and_render(
 }
 
 #[tauri::command]
+pub fn entitlement_get(state: State<WorkerState>) -> Result<Value, String> {
+    with_worker(&state, |w| w.request("entitlement.get", json!({})))
+}
+
+#[tauri::command]
+pub fn entitlement_activate_local(state: State<WorkerState>) -> Result<Value, String> {
+    with_worker(&state, |w| {
+        w.request(
+            "entitlement.activateLocal",
+            json!({ "confirmation": "I_UNDERSTAND_TEST_ONLY" }),
+        )
+    })
+}
+
+#[tauri::command]
+pub fn entitlement_clear_local(state: State<WorkerState>) -> Result<Value, String> {
+    with_worker(&state, |w| w.request("entitlement.clearLocal", json!({})))
+}
+
+#[tauri::command]
 pub fn reveal_path(path: String) -> Result<(), String> {
     let p = PathBuf::from(&path);
     let folder = if p.is_file() {

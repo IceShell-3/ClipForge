@@ -4,7 +4,8 @@ mod commands;
 mod worker;
 
 use commands::{
-    activate_edl, apply_edl_op, create_project, doctor, get_edl, list_projects, pick_and_import,
+    activate_edl, apply_edl_op, create_project, doctor, entitlement_activate_local,
+    entitlement_clear_local, entitlement_get, get_edl, list_projects, pick_and_import,
     pick_and_render, resolve_python_and_repo, reveal_path, start_analysis, start_draft,
 };
 use std::sync::Mutex;
@@ -37,7 +38,10 @@ fn main() {
             apply_edl_op,
             activate_edl,
             pick_and_render,
-            reveal_path
+            reveal_path,
+            entitlement_get,
+            entitlement_activate_local,
+            entitlement_clear_local
         ])
         .run(tauri::generate_context!())
         .expect("error while running ClipForge desktop");
