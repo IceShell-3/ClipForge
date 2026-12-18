@@ -172,6 +172,16 @@ def build_parser() -> argparse.ArgumentParser:
     m_reg.add_argument("--revision", required=True)
     m_reg.add_argument("--path", required=True)
 
+    billing = sub.add_parser("billing", help="Stripe TEST-mode helpers (no live keys)")
+    billing_sub = billing.add_subparsers(dest="billing_command", required=True)
+    billing_sub.add_parser("stripe-status", help="Show Stripe TEST configuration status")
+    wh = billing_sub.add_parser(
+        "webhook-test",
+        help="Listen for Stripe TEST webhooks on 127.0.0.1 (requires STRIPE_WEBHOOK_SECRET)",
+    )
+    wh.add_argument("--host", default="127.0.0.1")
+    wh.add_argument("--port", type=int, default=8787)
+
     return parser
 
 
@@ -458,9 +468,27 @@ def main(argv: list[str] | None = None) -> int:
             conn.close()
             return 0
 
+        if args.command == "billing" and args.billing_command == "stripe-status":
+            from clipforge.billing.stripe_test import stripe_test_status
+
+            print(json.dumps(stripe_test_status(), indent=2))
+            return 0
+
+        if args.command == "billing" and args.billing_command == "webhook-test":
+            from clipforge.billing.webhook_test import run_test_webhook_server
+
+            run_test_webhook_server(host=args.host, port=args.port)
+            return 0
+
     except (ProjectError, RenderError, ValueError, EdlError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
+    except Exception as exc:
+        # Billing helpers raise StripeTestError (not always imported at top).
+        if exc.__class__.__name__ in {"StripeTestError", "EntitlementError"}:
+            print(str(exc), file=sys.stderr)
+            return 1
+        raise
 
     parser.error(f"Unknown command: {args.command}")
     return 2

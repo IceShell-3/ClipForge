@@ -28,6 +28,9 @@
             "entitlement.get",
             "entitlement.activateLocal",
             "entitlement.clearLocal",
+            "entitlement.stripeTestStatus",
+            "entitlement.createStripeTestCheckout",
+            "entitlement.redeemStripeTestSession",
             "job.get",
             "job.cancel",
             "render.start"

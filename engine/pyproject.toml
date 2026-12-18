@@ -12,6 +12,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+billing = ["stripe>=11.0"]
 
 [project.scripts]
 clipforge = "clipforge.__main__:main"

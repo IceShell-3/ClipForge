@@ -20,6 +20,12 @@ from clipforge.editing.ops import (
     split_clip,
     trim_clip,
 )
+from clipforge.billing.stripe_test import (
+    StripeTestError,
+    create_test_checkout_session,
+    redeem_test_checkout_session,
+    stripe_test_status,
+)
 from clipforge.entitlement import (
     EntitlementError,
     activate_local_grant,
@@ -175,6 +181,8 @@ class WorkerSession:
             return _err(req_id, "INVALID_INPUT", str(exc))
         except EntitlementError as exc:
             return _err(req_id, exc.code, str(exc))
+        except StripeTestError as exc:
+            return _err(req_id, exc.code, str(exc))
         except RenderError as exc:
             return _err(req_id, exc.code, str(exc))
         except FileNotFoundError as exc:
@@ -279,6 +287,16 @@ class WorkerSession:
 
         if method == "entitlement.clearLocal":
             return clear_local_grant(self.settings).to_dict()
+
+        if method == "entitlement.stripeTestStatus":
+            return stripe_test_status()
+
+        if method == "entitlement.createStripeTestCheckout":
+            return create_test_checkout_session()
+
+        if method == "entitlement.redeemStripeTestSession":
+            session_id = str(params.get("sessionId") or "")
+            return redeem_test_checkout_session(self.settings, session_id).to_dict()
 
         if method == "draft.start":
             project_id = str(params.get("projectId") or "")

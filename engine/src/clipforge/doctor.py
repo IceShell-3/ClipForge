@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from clipforge import __version__
+from clipforge.billing.stripe_test import stripe_test_status
 from clipforge.config import EngineSettings
 from clipforge.media.ffmpeg import detect_binary, detect_usable_encoders
 
@@ -129,6 +130,7 @@ def run_doctor(settings: EngineSettings | None = None) -> dict[str, Any]:
             "model_auto_download": False,
             "note": "After setup, import/analyze/edit/export stay local. Model downloads are explicit opt-in only.",
         },
+        "stripe_test": stripe_test_status(),
         "warnings": warnings,
     }
     return report
