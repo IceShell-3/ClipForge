@@ -1,6 +1,7 @@
 use crate::worker::{Worker, WorkerState};
 use serde_json::{json, Value};
 use std::path::PathBuf;
+use std::process::Command;
 use tauri::State;
 use tauri_plugin_dialog::DialogExt;
 
@@ -69,6 +70,126 @@ pub fn start_analysis(project_id: String, state: State<WorkerState>) -> Result<V
             json!({ "projectId": project_id, "speech": false }),
         )
     })
+}
+
+#[tauri::command]
+pub fn start_draft(
+    project_id: String,
+    run_id: String,
+    preset: String,
+    state: State<WorkerState>,
+) -> Result<Value, String> {
+    with_worker(&state, |w| {
+        w.request(
+            "draft.start",
+            json!({
+                "projectId": project_id,
+                "runId": run_id,
+                "preset": preset,
+            }),
+        )
+    })
+}
+
+#[tauri::command]
+pub fn get_edl(
+    project_id: String,
+    revision: Option<i64>,
+    state: State<WorkerState>,
+) -> Result<Value, String> {
+    with_worker(&state, |w| {
+        let mut params = json!({ "projectId": project_id });
+        if let Some(rev) = revision {
+            params["revision"] = json!(rev);
+        }
+        w.request("edl.get", params)
+    })
+}
+
+#[tauri::command]
+pub fn apply_edl_op(payload: Value, state: State<WorkerState>) -> Result<Value, String> {
+    with_worker(&state, |w| w.request("edl.applyOp", payload))
+}
+
+#[tauri::command]
+pub fn activate_edl(
+    project_id: String,
+    target_revision: i64,
+    expected_active_revision: i64,
+    state: State<WorkerState>,
+) -> Result<Value, String> {
+    with_worker(&state, |w| {
+        w.request(
+            "edl.activate",
+            json!({
+                "projectId": project_id,
+                "targetRevision": target_revision,
+                "expectedActiveRevision": expected_active_revision,
+            }),
+        )
+    })
+}
+
+#[tauri::command]
+pub fn pick_and_render(
+    app: tauri::AppHandle,
+    project_id: String,
+    revision: i64,
+    preset: String,
+    overwrite: bool,
+    state: State<WorkerState>,
+) -> Result<Value, String> {
+    let file = app
+        .dialog()
+        .file()
+        .set_file_name("clipforge-export.mp4")
+        .add_filter("MP4", &["mp4"])
+        .blocking_save_file()
+        .ok_or("Export cancelled")?;
+    let path = file
+        .into_path()
+        .map_err(|_| "Could not resolve save path")?;
+    with_worker(&state, |w| {
+        let grant = w.request(
+            "grant.writeFile",
+            json!({ "path": path.to_string_lossy() }),
+        )?;
+        let grant_id = grant
+            .get("writeGrantId")
+            .and_then(|v| v.as_str())
+            .ok_or("Write grant missing id")?;
+        w.request(
+            "render.start",
+            json!({
+                "projectId": project_id,
+                "revision": revision,
+                "preset": preset,
+                "saveGrantId": grant_id,
+                "overwriteConfirmed": overwrite,
+            }),
+        )
+    })
+}
+
+#[tauri::command]
+pub fn reveal_path(path: String) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    let folder = if p.is_file() {
+        p.parent()
+            .map(|x| x.to_path_buf())
+            .ok_or("No parent folder")?
+    } else if p.is_dir() {
+        p
+    } else {
+        p.parent()
+            .map(|x| x.to_path_buf())
+            .ok_or("No parent folder")?
+    };
+    Command::new("explorer")
+        .arg(folder.as_os_str())
+        .spawn()
+        .map_err(|e| format!("Could not open folder: {e}"))?;
+    Ok(())
 }
 
 pub fn resolve_python_and_repo() -> Result<(PathBuf, PathBuf), String> {

@@ -6,15 +6,28 @@ import traceback
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
+from clipforge.analysis.pipeline import start_analysis
 from clipforge.config import EngineSettings
 from clipforge.db import connect, migrate
 from clipforge.doctor import run_doctor
 from clipforge.editing.draft import create_draft
-from clipforge.analysis.pipeline import start_analysis
+from clipforge.editing.edl import EdlError
+from clipforge.editing.ops import (
+    remove_clip,
+    reorder_clips,
+    restore_interval,
+    set_lock,
+    split_clip,
+    trim_clip,
+)
 from clipforge.media.render import RenderError, render_revision
 from clipforge.projects import (
     ProjectError,
+    activate_revision,
+    commit_edited_edl,
     create_project,
+    get_asset_for_project,
+    get_edl,
     get_job,
     get_project,
     import_asset,
@@ -79,7 +92,8 @@ class WorkerSession:
         self.conn = connect(self.settings.db_path)
         migrate(self.conn)
         self._seq = 0
-        self._grants: dict[str, Path] = {}
+        self._read_grants: dict[str, Path] = {}
+        self._write_grants: dict[str, Path] = {}
 
     def close(self) -> None:
         self.conn.close()
@@ -94,14 +108,41 @@ class WorkerSession:
         if not path.is_file():
             raise ProtocolError("NOT_FOUND", "File not found for read grant.")
         grant_id = new_id()
-        self._grants[grant_id] = path
+        self._read_grants[grant_id] = path
         return grant_id
 
-    def resolve_grant(self, grant_id: str) -> Path:
-        path = self._grants.get(grant_id)
+    def issue_write_grant(self, path: Path) -> str:
+        from clipforge.util import new_id
+
+        parent = path.parent
+        if not parent.exists() or not parent.is_dir():
+            raise ProtocolError("NOT_FOUND", "Parent directory not found for write grant.")
+        grant_id = new_id()
+        self._write_grants[grant_id] = path
+        return grant_id
+
+    def resolve_read_grant(self, grant_id: str) -> Path:
+        path = self._read_grants.get(grant_id)
         if path is None:
-            raise ProtocolError("ACCESS_DENIED", "Unknown or expired file grant.")
+            raise ProtocolError("ACCESS_DENIED", "Unknown or expired read grant.")
         return path
+
+    def resolve_write_grant(self, grant_id: str) -> Path:
+        path = self._write_grants.get(grant_id)
+        if path is None:
+            raise ProtocolError("ACCESS_DENIED", "Unknown or expired write grant.")
+        return path
+
+    def _asset_context(self, project_id: str) -> tuple[Any, dict[str, Any]]:
+        asset = get_asset_for_project(self.conn, project_id)
+        if asset is None:
+            raise ProtocolError("INVALID_INPUT", "Import an asset before editing.")
+        return asset, {
+            "project_id": project_id,
+            "asset_id": asset["id"],
+            "fingerprint": asset["fingerprint"],
+            "duration_ms": int(asset["duration_ms"]),
+        }
 
     def handle(self, message: dict[str, Any], emit: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
         req_id = message.get("id")
@@ -124,6 +165,8 @@ class WorkerSession:
         except ProjectError as exc:
             code = "CONFLICT" if str(exc).startswith("CONFLICT") else "INVALID_INPUT"
             return _err(req_id, code, str(exc))
+        except EdlError as exc:
+            return _err(req_id, "INVALID_INPUT", str(exc))
         except RenderError as exc:
             return _err(req_id, exc.code, str(exc))
         except FileNotFoundError as exc:
@@ -180,10 +223,15 @@ class WorkerSession:
             grant_id = self.issue_read_grant(path)
             return {"readGrantId": grant_id, "path": str(path)}
 
+        if method == "grant.writeFile":
+            path = _require_local_path(str(params.get("path") or ""), label="path")
+            grant_id = self.issue_write_grant(path)
+            return {"writeGrantId": grant_id, "path": str(path)}
+
         if method == "asset.import":
             project_id = str(params.get("projectId") or "")
             grant_id = str(params.get("readGrantId") or "")
-            path = self.resolve_grant(grant_id)
+            path = self.resolve_read_grant(grant_id)
             asset_id = import_asset(self.conn, self.settings, project_id, path)
             return {"assetId": asset_id}
 
@@ -213,7 +261,115 @@ class WorkerSession:
             project_id = str(params.get("projectId") or "")
             run_id = str(params.get("runId") or "")
             preset = str(params.get("preset") or "balanced")
-            return create_draft(self.conn, project_id, run_id=run_id, preset=preset)
+            target_min = params.get("targetMinMs")
+            target_max = params.get("targetMaxMs")
+            return create_draft(
+                self.conn,
+                project_id,
+                run_id=run_id,
+                preset=preset,
+                target_min_ms=int(target_min) if target_min is not None else None,
+                target_max_ms=int(target_max) if target_max is not None else None,
+            )
+
+        if method == "edl.get":
+            project_id = str(params.get("projectId") or "")
+            project = get_project(self.conn, project_id)
+            revision = params.get("revision")
+            if revision is None:
+                if not project["active_revision"]:
+                    raise ProtocolError("NOT_FOUND", "No active EDL revision.")
+                revision = int(project["active_revision"])
+            else:
+                revision = int(revision)
+            edl = get_edl(self.conn, project_id, revision)
+            return {
+                "revision": revision,
+                "activeRevision": project["active_revision"],
+                "edl": edl,
+            }
+
+        if method == "edl.commit":
+            project_id = str(params.get("projectId") or "")
+            base_revision = int(params.get("baseRevision"))
+            reason = str(params.get("reason") or "manual")
+            edl = params.get("edl")
+            if not isinstance(edl, dict):
+                raise ProtocolError("INVALID_INPUT", "edl object is required.")
+            revision = commit_edited_edl(
+                self.conn, project_id, edl, reason, base_revision=base_revision
+            )
+            return {"revision": revision}
+
+        if method == "edl.activate":
+            project_id = str(params.get("projectId") or "")
+            target = int(params.get("targetRevision"))
+            expected = params.get("expectedActiveRevision")
+            activated = activate_revision(
+                self.conn,
+                project_id,
+                target,
+                expected_active_revision=int(expected) if expected is not None else None,
+            )
+            return {"revision": activated}
+
+        if method == "edl.applyOp":
+            project_id = str(params.get("projectId") or "")
+            base_revision = int(params.get("baseRevision"))
+            op = str(params.get("op") or "")
+            project = get_project(self.conn, project_id)
+            if project["active_revision"] != base_revision:
+                raise ProjectError("CONFLICT: active revision changed.")
+            _asset, ctx = self._asset_context(project_id)
+            edl = get_edl(self.conn, project_id, base_revision)
+            if op == "split":
+                edited = split_clip(
+                    edl,
+                    str(params.get("clipId") or ""),
+                    int(params["atSourceMs"]),
+                    **ctx,
+                )
+                reason = "split"
+            elif op == "trim":
+                edited = trim_clip(
+                    edl,
+                    str(params.get("clipId") or ""),
+                    source_in_ms=int(params["sourceInMs"]) if "sourceInMs" in params else None,
+                    source_out_ms=int(params["sourceOutMs"]) if "sourceOutMs" in params else None,
+                    **ctx,
+                )
+                reason = "trim"
+            elif op == "remove":
+                edited = remove_clip(edl, str(params.get("clipId") or ""), **ctx)
+                reason = "remove"
+            elif op == "restore":
+                edited = restore_interval(
+                    edl,
+                    source_in_ms=int(params["sourceInMs"]),
+                    source_out_ms=int(params["sourceOutMs"]),
+                    **ctx,
+                )
+                reason = "restore"
+            elif op == "reorder":
+                ids = params.get("orderedIds")
+                if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+                    raise ProtocolError("INVALID_INPUT", "orderedIds string array required.")
+                edited = reorder_clips(edl, ids, **ctx)
+                reason = "reorder"
+            elif op == "lock":
+                edited = set_lock(
+                    edl,
+                    str(params.get("clipId") or ""),
+                    bool(params.get("locked")),
+                    **ctx,
+                )
+                reason = "lock"
+            else:
+                raise ProtocolError("INVALID_INPUT", f"Unknown edit op: {op}")
+            revision = commit_edited_edl(
+                self.conn, project_id, edited, reason, base_revision=base_revision
+            )
+            return {"revision": revision, "edl": get_edl(self.conn, project_id, revision)}
 
         if method == "job.get":
             job_id = str(params.get("jobId") or "")
@@ -238,8 +394,13 @@ class WorkerSession:
             project_id = str(params.get("projectId") or "")
             revision = int(params.get("revision"))
             preset = str(params.get("preset") or "1080p30")
-            output = _require_local_path(str(params.get("outputPath") or ""), label="outputPath")
-            overwrite = bool(params.get("overwrite", False))
+            overwrite = bool(params.get("overwriteConfirmed") or params.get("overwrite", False))
+            grant_id = str(params.get("saveGrantId") or "").strip()
+            if grant_id:
+                output = self.resolve_write_grant(grant_id)
+            else:
+                # Legacy/tests may pass a resolved path; host UI must use saveGrantId.
+                output = _require_local_path(str(params.get("outputPath") or ""), label="outputPath")
             job_id = render_revision(
                 self.conn,
                 self.settings,
@@ -249,7 +410,7 @@ class WorkerSession:
                 output,
                 overwrite=overwrite,
             )
-            return {"jobId": job_id}
+            return {"jobId": job_id, "outputPath": str(output)}
 
         raise ProtocolError("INVALID_INPUT", f"Unknown method: {method}")
 

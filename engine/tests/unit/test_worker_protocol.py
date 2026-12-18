@@ -112,4 +112,90 @@ def test_worker_doctor_and_import_roundtrip(tmp_path: Path):
     assert analyzed["ok"] is True
     assert analyzed["result"]["status"] == "complete"
     assert any(e.get("event") == "job.progress" for e in events)
+
+    draft = session.handle(
+        {
+            "v": 1,
+            "id": "d",
+            "method": "draft.start",
+            "params": {
+                "projectId": project_id,
+                "runId": analyzed["result"]["runId"],
+                "preset": "balanced_short",
+            },
+        },
+        events.append,
+    )
+    assert draft["ok"] is True
+    revision = int(draft["result"]["revision"])
+    got = session.handle(
+        {"v": 1, "id": "e", "method": "edl.get", "params": {"projectId": project_id}},
+        events.append,
+    )
+    assert got["ok"] is True
+    clip0 = got["result"]["edl"]["clips"][0]
+    mid = (int(clip0["sourceInMs"]) + int(clip0["sourceOutMs"])) // 2
+    split = session.handle(
+        {
+            "v": 1,
+            "id": "s",
+            "method": "edl.applyOp",
+            "params": {
+                "projectId": project_id,
+                "baseRevision": revision,
+                "op": "split",
+                "clipId": clip0["id"],
+                "atSourceMs": mid,
+            },
+        },
+        events.append,
+    )
+    assert split["ok"] is True, split
+    new_rev = int(split["result"]["revision"])
+    undone = session.handle(
+        {
+            "v": 1,
+            "id": "u",
+            "method": "edl.activate",
+            "params": {
+                "projectId": project_id,
+                "targetRevision": revision,
+                "expectedActiveRevision": new_rev,
+            },
+        },
+        events.append,
+    )
+    assert undone["ok"] is True
+    active = revision
+
+    out = settings.cache_dir / "exports" / "p5.mp4"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # write grant requires parent dir; file need not exist
+    wgrant = session.handle(
+        {
+            "v": 1,
+            "id": "wg",
+            "method": "grant.writeFile",
+            "params": {"path": str(out)},
+        },
+        events.append,
+    )
+    assert wgrant["ok"] is True
+    rendered = session.handle(
+        {
+            "v": 1,
+            "id": "x",
+            "method": "render.start",
+            "params": {
+                "projectId": project_id,
+                "revision": active,
+                "preset": "1080p30",
+                "saveGrantId": wgrant["result"]["writeGrantId"],
+                "overwriteConfirmed": True,
+            },
+        },
+        events.append,
+    )
+    assert rendered["ok"] is True, rendered
+    assert out.is_file()
     session.close()

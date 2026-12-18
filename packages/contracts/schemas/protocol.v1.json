@@ -20,6 +20,11 @@
             "asset.import",
             "analysis.start",
             "draft.start",
+            "edl.get",
+            "edl.commit",
+            "edl.activate",
+            "edl.applyOp",
+            "grant.writeFile",
             "job.get",
             "job.cancel",
             "render.start"

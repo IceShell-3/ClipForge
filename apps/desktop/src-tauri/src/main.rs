@@ -4,9 +4,11 @@ mod commands;
 mod worker;
 
 use commands::{
-    create_project, doctor, list_projects, pick_and_import, resolve_python_and_repo, start_analysis,
+    activate_edl, apply_edl_op, create_project, doctor, get_edl, list_projects, pick_and_import,
+    pick_and_render, resolve_python_and_repo, reveal_path, start_analysis, start_draft,
 };
 use std::sync::Mutex;
+use tauri::Manager;
 use worker::{Worker, WorkerState};
 
 fn main() {
@@ -29,7 +31,13 @@ fn main() {
             list_projects,
             create_project,
             pick_and_import,
-            start_analysis
+            start_analysis,
+            start_draft,
+            get_edl,
+            apply_edl_op,
+            activate_edl,
+            pick_and_render,
+            reveal_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running ClipForge desktop");

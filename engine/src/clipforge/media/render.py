@@ -24,6 +24,7 @@ from clipforge.util import new_id, utc_now_iso
 
 PRESETS: dict[str, dict[str, Any]] = {
     "1080p30": {"width": 1920, "height": 1080, "fps": 30, "video_bitrate": None},
+    "720p30": {"width": 1280, "height": 720, "fps": 30, "video_bitrate": None},
 }
 
 
